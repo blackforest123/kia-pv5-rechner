@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -37,6 +37,15 @@
           <button type="button" id="profileResetBtn" class="btn-secondary">Standard</button>
           <span id="profileHint" class="hint" style="margin:0;"></span>
         </div>
+        <details class="sub-details" style="margin-top:0.65rem;padding-top:0.5rem;">
+          <summary>Anleitung: Eigene Daten privat speichern &amp; übertragen</summary>
+          <ol class="rec-list" style="margin-top:0.45rem;">
+            <li><strong>Einrichten:</strong> Trage deine eigenen Fahrzeug-, Kosten-, Budget- und Adressdaten direkt in der App ein – sie werden automatisch lokal im Browser gespeichert (nie auf einen Server hochgeladen).</li>
+            <li><strong>Exportieren:</strong> Tippe auf <strong>„Exportieren“</strong>, um deine Daten als kompakten JSON-Code zu kopieren (z. B. als Backup in deinen Notizen oder zum Übertragen aufs Handy).</li>
+            <li><strong>Importieren:</strong> Öffne auf einem anderen Gerät <strong>„Profil Import / Export“</strong>, füge den Code oben ein und tippe auf <strong>„Import übernehmen“</strong>.</li>
+          </ol>
+          <p class="hint">Es funktionieren sowohl <strong>Komplett-Profile</strong> (<code>{"fields":{...},"addresses":[...]}</code>), <strong>einzelne Werte</strong> (z. B. <code>{"kaufpreis":"38000","haltedauer":"12"}</code>) als auch <strong>reine Adresslisten</strong> (<code>[{"label":"Home","address":"Berlin"}]</code>).</p>
+        </details>
       </div>
     </header>
 
