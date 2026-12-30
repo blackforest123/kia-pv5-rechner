@@ -12,15 +12,17 @@ const MODELS = {
   }
 };
 
-// Realistischer Grundverbrauch Kia PV5 (kWh/100 km ohne Nebenverbraucher)
 function highwayConsumption(speedKmh) {
-  // Van-Aerodynamik: 90->18.0, 110->22.2, 120->24.8, 130->27.8, 135->29.5
   return 11.2 + 0.00084 * speedKmh * speedKmh + 0.015 * speedKmh;
 }
-const LAND_BASE_KWH = 16.5;   // Landstraße (~70 km/h Ø)
-const STADT_BASE_KWH = 14.5;  // Stadt (~32 km/h Ø, starke Rekuperation)
+const LAND_BASE_KWH = 16.5;
+const STADT_BASE_KWH = 14.5;
 
 const $ = (id) => document.getElementById(id);
+const num = (id, fallback = 0) => {
+  const v = parseFloat($(id).value);
+  return Number.isFinite(v) ? v : fallback;
+};
 
 function formatDuration(hours) {
   const totalMin = Math.round(hours * 60);
@@ -29,42 +31,154 @@ function formatDuration(hours) {
   return h > 0 ? `${h} Std. ${m} Min.` : `${m} Min.`;
 }
 
+function defaultResidualPct(years) {
+  return Math.round(Math.max(0.05, Math.pow(0.85, years)) * 100);
+}
+
+// Alle editierbaren Profil-Felder (werden lokal im Browser gespeichert & per Import/Export geteilt)
+const PROFILE_FIELDS = [
+  "variante", "speed", "kaufpreis", "haltedauer", "restwertPct", "jahresKm",
+  "preisAc", "preisDc", "pv5Vers", "pv5Steuer", "pv5Wartung", "pv5Reifen", "pv5Thg",
+  "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
+  "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
+  "radKmJahr", "radSpeed", "zugSpeed"
+];
+const PROFILE_STORAGE_KEY = "kia_pv5_profile_v1";
+const ADDR_STORAGE_KEY = "kia_pv5_addresses_v1";
+
+const DEFAULT_ADDRESSES = [
+  { label: "Home", address: "München" },
+  { label: "Arbeiten", address: "Augsburg" },
+  { label: "Wochenende", address: "Garmisch-Partenkirchen" },
+  { label: "Urlaub", address: "Hamburg" }
+];
+
+function loadAddresses() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ADDR_STORAGE_KEY));
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch {}
+  return DEFAULT_ADDRESSES.map((a) => ({ ...a }));
+}
+
+let addresses = loadAddresses();
+
+function saveAddresses() {
+  try {
+    localStorage.setItem(ADDR_STORAGE_KEY, JSON.stringify(addresses));
+    showHint("addrSavedHint", "Lokal gespeichert ✓");
+  } catch {}
+}
+
+function getProfileObject() {
+  const fields = {};
+  PROFILE_FIELDS.forEach((id) => { fields[id] = $(id).value; });
+  return { version: 1, fields, addresses };
+}
+
+function saveProfileLocal() {
+  try {
+    const fields = {};
+    PROFILE_FIELDS.forEach((id) => { fields[id] = $(id).value; });
+    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(fields));
+  } catch {}
+}
+
+function loadProfileLocal() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY));
+    if (saved && typeof saved === "object") {
+      PROFILE_FIELDS.forEach((id) => {
+        if (saved[id] !== undefined && $(id)) $(id).value = saved[id];
+      });
+    }
+  } catch {}
+}
+
+function applyProfileImport(raw) {
+  const parsed = JSON.parse(raw.trim());
+  let importedParts = [];
+
+  // Reines Adress-Array [...]
+  if (Array.isArray(parsed)) {
+    const cleaned = parsed
+      .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
+      .map((x) => ({ label: x.label.trim() || "Ort", address: x.address.trim() }));
+    if (!cleaned.length) throw new Error();
+    addresses = cleaned;
+    saveAddresses();
+    renderAddresses();
+    if (addresses[0]?.address) $("start").value = addresses[0].address;
+    return `${cleaned.length} Orte importiert ✓`;
+  }
+
+  // Komplett-Profil { fields: {...}, addresses?: [...] } oder flaches Feld-Objekt
+  if (parsed && typeof parsed === "object") {
+    const fieldSource = parsed.fields && typeof parsed.fields === "object" ? parsed.fields : parsed;
+    let fieldCount = 0;
+    PROFILE_FIELDS.forEach((id) => {
+      if (fieldSource[id] !== undefined && $(id)) {
+        $(id).value = fieldSource[id];
+        fieldCount++;
+      }
+    });
+    if (fieldCount > 0) {
+      saveProfileLocal();
+      importedParts.push(`${fieldCount} Fahrzeug-/Kostenwerte`);
+    }
+    if (Array.isArray(parsed.addresses) && parsed.addresses.length) {
+      const cleaned = parsed.addresses
+        .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
+        .map((x) => ({ label: x.label.trim() || "Ort", address: x.address.trim() }));
+      if (cleaned.length) {
+        addresses = cleaned;
+        saveAddresses();
+        renderAddresses();
+        if (addresses[0]?.address) $("start").value = addresses[0].address;
+        importedParts.push(`${cleaned.length} Orte`);
+      }
+    }
+    if (!importedParts.length) throw new Error();
+    calculate();
+    return `Importiert: ${importedParts.join(" + ")} ✓`;
+  }
+  throw new Error();
+}
+
+function showHint(elId, msg) {
+  const el = $(elId);
+  if (!el) return;
+  el.textContent = msg;
+  setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3500);
+}
+
 function calculate() {
   const model = MODELS[$("variante").value];
-  const distKm = Math.max(1, parseFloat($("distanz").value) || 0);
-  const speed = parseFloat($("speed").value) || 120;
+  const distKm = Math.max(1, num("distanz", 100));
+  const speed = num("speed", 120);
   $("speedVal").textContent = `${speed} km/h`;
 
-  // Streckenanteile normieren (falls Summe != 100)
-  const rawA = Math.max(0, parseFloat($("pctAutobahn").value) || 0);
-  const rawL = Math.max(0, parseFloat($("pctLand").value) || 0);
-  const rawS = Math.max(0, parseFloat($("pctStadt").value) || 0);
+  // Streckenanteile
+  const rawA = Math.max(0, num("pctAutobahn", 0));
+  const rawL = Math.max(0, num("pctLand", 0));
+  const rawS = Math.max(0, num("pctStadt", 0));
   const sum = rawA + rawL + rawS || 100;
-  const shareA = rawA / sum;
-  const shareL = rawL / sum;
-  const shareS = rawS / sum;
+  const kmA = distKm * (rawA / sum);
+  const kmL = distKm * (rawL / sum);
+  const kmS = distKm * (rawS / sum);
 
-  const kmA = distKm * shareA;
-  const kmL = distKm * shareL;
-  const kmS = distKm * shareS;
+  // Realistische Fahrzeit
+  const vA = speed * 0.92;
+  const vL = 70;
+  const vS = 32;
+  const driveHours = kmA / vA + kmL / vL + kmS / vS;
 
-  // Realistische Durchschnittsgeschwindigkeiten je Straßentyp
-  const vA = speed * 0.92; // Autobahn inkl. Baustellen/Verkehr
-  const vL = 70;           // Landstraße inkl. Ortsdurchfahrten
-  const vS = 32;           // Stadtverkehr inkl. Ampeln
-
-  const hoursA = kmA / vA;
-  const hoursL = kmL / vL;
-  const hoursS = kmS / vS;
-  const driveHours = hoursA + hoursL + hoursS;
-
-  // Zusatzverbraucher in kW -> verbrauchen Energie proportional zur Fahrzeit!
+  // Nebenverbraucher
   let auxKw = 0;
   if ($("ac").checked) auxKw += 1.0;
   if ($("heizung").checked) auxKw += 2.5;
   if ($("sitzheizung").checked) auxKw += 0.15;
 
-  // Verbrauch je Segment (inkl. zeitabhängiger Nebenverbraucher)
   const consA = highwayConsumption(speed) + (auxKw * 100) / vA;
   const consL = LAND_BASE_KWH + (auxKw * 100) / vL;
   const consS = STADT_BASE_KWH + (auxKw * 100) / vS;
@@ -72,12 +186,11 @@ function calculate() {
   const totalEnergyKwh = (kmA * consA + kmL * consL + kmS * consS) / 100;
   const kwhPer100 = (totalEnergyKwh / distKm) * 100;
 
-  // Nutzbare Energie: Start 100 % -> Ziel/Stopp mind. 10 %
+  // Reichweite & Ladestopps
   const firstLegKwh = model.netKwh * 0.90;
-  const chargeWindowKwh = model.netKwh * 0.70; // 10 % -> 80 %
+  const chargeWindowKwh = model.netKwh * 0.70;
   const maxRangeKm = (firstLegKwh / kwhPer100) * 100;
 
-  // Ladestopps & Ladezeit
   let stops = 0;
   let dcEnergyKwh = 0;
   let chargeHours = 0;
@@ -86,59 +199,64 @@ function calculate() {
     const neededAfterStart = totalEnergyKwh - firstLegKwh;
     stops = Math.ceil(neededAfterStart / chargeWindowKwh);
     dcEnergyKwh = neededAfterStart;
-    // Pro Stopp: reine Ladezeit + 4 Min. An-/Abstecken
     chargeHours = (dcEnergyKwh / model.avgDcKw) + (stops * 4) / 60;
   }
 
   const totalHours = driveHours + chargeHours;
   const effectiveSpeed = distKm / totalHours;
 
-  // Stromkosten (inkl. ~8 % Ladeverluste)
-  const preisAc = parseFloat($("preisAc").value) || 0.35;
-  const preisDc = parseFloat($("preisDc").value) || 0.55;
+  // Stromkosten (inkl. 8 % Ladeverluste)
+  const preisAc = Math.max(0, num("preisAc", 0.35));
+  const preisDc = Math.max(0, num("preisDc", 0.55));
   const acEnergyKwh = Math.min(totalEnergyKwh, firstLegKwh);
   const stromKosten = (acEnergyKwh * preisAc + dcEnergyKwh * preisDc) * 1.08;
 
-  // Fahrzeugkosten / Wertverlust pro km (Restwert dynamisch nach Haltedauer: 0,84^Jahre, mind. 5 %)
-  const kaufpreis = parseFloat($("kaufpreis").value) || model.defaultPrice;
-  const haltedauer = Math.max(1, parseFloat($("haltedauer").value) || 15);
-  const jahresKm = Math.max(1000, parseFloat($("jahresKm").value) || 15000);
-  const pv5FixJahr = Math.max(0, parseFloat($("pv5FixJahr").value) || 0);
-  const gesamtKmHaltung = haltedauer * jahresKm;
+  // Kia PV5 editierbare Kostenarten
+  const kaufpreis = Math.max(0, num("kaufpreis", model.defaultPrice));
+  const haltedauer = Math.max(1, num("haltedauer", 15));
+  const restwertPct = Math.min(90, Math.max(0, num("restwertPct", 9)));
+  const jahresKm = Math.max(1000, num("jahresKm", 15000));
 
-  const restwertFaktor = Math.max(0.05, Math.pow(0.85, haltedauer));
-  const wertverlustGesamt = kaufpreis * (1 - restwertFaktor);
-  const wertverlustProKm = wertverlustGesamt / gesamtKmHaltung;
-  const pv5FixProKm = pv5FixJahr / jahresKm;
-  const fixUndWartungProKm = wertverlustProKm + pv5FixProKm + 0.04;
+  const pv5Vers = Math.max(0, num("pv5Vers", 700));
+  const pv5Steuer = Math.max(0, num("pv5Steuer", 40));
+  const pv5Wartung = Math.max(0, num("pv5Wartung", 250));
+  const pv5Reifen = Math.max(0, num("pv5Reifen", 200));
+  const pv5Thg = Math.max(0, num("pv5Thg", 80));
+
+  const restwertEuro = kaufpreis * (restwertPct / 100);
+  const wertverlustJahr = (kaufpreis - restwertEuro) / haltedauer;
+  const pv5OhneStromJahr = wertverlustJahr + pv5Vers + pv5Steuer + pv5Wartung + pv5Reifen - pv5Thg;
+  const pv5OhneStromProKm = pv5OhneStromJahr / jahresKm;
 
   const stromProKm = stromKosten / distKm;
-  const gesamtProKm = stromProKm + fixUndWartungProKm;
+  const gesamtProKm = stromProKm + pv5OhneStromProKm;
   const reisekostenGesamt = gesamtProKm * distKm;
   const kostenProStunde = reisekostenGesamt / totalHours;
 
-  // Vergleich: Alter Diesel (9 l/100 km, 2 €/l, 2.000 € Reparatur/Jahr, Steuer+Vers.)
-  const dieselL = Math.max(0, parseFloat($("dieselVerbrauch").value) || 0);
-  const dieselPreis = Math.max(0, parseFloat($("dieselPreis").value) || 0);
-  const dieselRepJahr = Math.max(0, parseFloat($("dieselReparatur").value) || 0);
-  const dieselFixJahr = Math.max(0, parseFloat($("dieselFixJahr").value) || 0);
-  const dieselSpritProKm = (dieselL / 100) * dieselPreis;
-  const dieselFixUndRepProKm = (dieselRepJahr + dieselFixJahr) / jahresKm;
-  const dieselProKm = dieselSpritProKm + dieselFixUndRepProKm;
-  const dieselFahrt = dieselProKm * distKm;
-  const dieselSpritFahrt = dieselSpritProKm * distKm;
-
-  // Differenz Einzelfahrt (positiv = PV5 günstiger)
-  const diffFahrt = dieselFahrt - reisekostenGesamt;
-
-  // Jahresvergleich auf Basis Alltags-Mix (19,0 kWh/100 km, 80 % AC / 20 % DC, inkl. 8 % Ladeverluste)
+  // PV5 Alltags-Jahreskosten (19 kWh/100 km, 80 % AC / 20 % DC, inkl. 8 % Ladeverluste)
   const pv5AlltagStromPreis = 0.80 * preisAc + 0.20 * preisDc;
   const pv5AlltagStromJahr = (jahresKm / 100) * 19.0 * pv5AlltagStromPreis * 1.08;
-  const pv5JahrGesamt = pv5AlltagStromJahr + (wertverlustGesamt / haltedauer) + pv5FixJahr + (jahresKm * 0.04);
-  const dieselJahrGesamt = (jahresKm * dieselSpritProKm) + dieselRepJahr + dieselFixJahr;
+  const pv5JahrGesamt = pv5AlltagStromJahr + pv5OhneStromJahr;
+
+  // Alter Diesel editierbare Kostenarten
+  const dieselL = Math.max(0, num("dieselVerbrauch", 9));
+  const dieselPreis = Math.max(0, num("dieselPreis", 2.0));
+  const dieselRep = Math.max(0, num("dieselReparatur", 2000));
+  const dieselReifen = Math.max(0, num("dieselReifen", 180));
+  const dieselVers = Math.max(0, num("dieselVers", 520));
+  const dieselSteuer = Math.max(0, num("dieselSteuer", 380));
+
+  const dieselSpritProKm = (dieselL / 100) * dieselPreis;
+  const dieselFixJahr = dieselRep + dieselReifen + dieselVers + dieselSteuer;
+  const dieselProKm = dieselSpritProKm + dieselFixJahr / jahresKm;
+  const dieselFahrt = dieselProKm * distKm;
+  const dieselSpritFahrt = dieselSpritProKm * distKm;
+  const dieselJahrGesamt = jahresKm * dieselSpritProKm + dieselFixJahr;
+
+  const diffFahrt = dieselFahrt - reisekostenGesamt;
   const diffJahr = dieselJahrGesamt - pv5JahrGesamt;
 
-  // Ausgabe aktualisieren
+  // Haupt-KPIs
   $("outVerbrauch").textContent = `${kwhPer100.toFixed(1)} kWh/100 km`;
   $("outVerbrauchDetail").textContent = `AB ${consA.toFixed(1)} · Land ${consL.toFixed(1)} · Stadt ${consS.toFixed(1)}`;
   $("outReichweite").textContent = `${Math.round(maxRangeKm)} km`;
@@ -149,12 +267,12 @@ function calculate() {
   $("outZeit").textContent = formatDuration(totalHours);
   $("outSchnitt").textContent = `Fahrt: ${formatDuration(driveHours)} · Ø ${Math.round(effectiveSpeed)} km/h`;
   $("outReisekosten").textContent = `${reisekostenGesamt.toFixed(2)} €`;
-  $("outStromkosten").textContent = `Strom: ${stromKosten.toFixed(2)} € · Fahrzeug: ${(fixUndWartungProKm * distKm).toFixed(2)} €`;
+  $("outStromkosten").textContent = `Strom: ${stromKosten.toFixed(2)} € · Fahrzeug: ${(pv5OhneStromProKm * distKm).toFixed(2)} €`;
   $("outKmKosten").textContent = `${gesamtProKm.toFixed(2)} €/km`;
   $("outStundenKosten").textContent = `${kostenProStunde.toFixed(2)} €/Std. (Strom: ${stromProKm.toFixed(2)} €/km)`;
 
   $("outDieselFahrt").textContent = `${dieselFahrt.toFixed(2)} € (${dieselProKm.toFixed(2)} €/km)`;
-  $("outDieselDetail").textContent = `Sprit: ${dieselSpritFahrt.toFixed(2)} € · Rep./Fix: ${(dieselFixUndRepProKm * distKm).toFixed(2)} €`;
+  $("outDieselDetail").textContent = `Sprit: ${dieselSpritFahrt.toFixed(2)} € · Rep./Fix: ${((dieselFixJahr / jahresKm) * distKm).toFixed(2)} €`;
   $("outDiffFahrt").textContent = diffFahrt >= 0
     ? `Nur diese Reise: PV5 spart ${diffFahrt.toFixed(2)} €`
     : `Nur diese Reise: Diesel spart ${Math.abs(diffFahrt).toFixed(2)} €`;
@@ -162,48 +280,91 @@ function calculate() {
     ? `Alltag: PV5 spart ~${Math.round(diffJahr)} €/J. (${Math.round(diffJahr * haltedauer)} € / ${haltedauer} J.)`
     : `Alltag: Diesel spart ~${Math.round(Math.abs(diffJahr))} €/J. (${Math.round(Math.abs(diffJahr) * haltedauer)} € / ${haltedauer} J.)`;
   $("outAnnahmen").textContent =
-    `Annahmen: Start 100 % SoC, Laden 10→80 % (Ø ${model.avgDcKw} kW DC), Ziel mind. 10 %. Restwert nach ${haltedauer} J.: ca. ${Math.round(restwertFaktor * 100)} % (${Math.round(kaufpreis * restwertFaktor)} €) + 0,04 €/km Wartung/Reifen. Jahreskosten: PV5 ~${Math.round(pv5JahrGesamt)} € vs. Diesel ~${Math.round(dieselJahrGesamt)} €.`;
+    `Annahmen: Start 100 % SoC, Laden 10→80 % (Ø ${model.avgDcKw} kW DC), Ziel mind. 10 %. Restwert nach ${haltedauer} J.: ${restwertPct} % (${Math.round(restwertEuro)} €). Jahreskosten Alltag: PV5 ~${Math.round(pv5JahrGesamt)} € (${Math.round(pv5JahrGesamt / 12)} €/M.) vs. Diesel ~${Math.round(dieselJahrGesamt)} € (${Math.round(dieselJahrGesamt / 12)} €/M.).`;
 
-  // 5. Mobilitäts-Vergleich: Fahrrad vs. Zug vs. Kia PV5 (abhängig von Personenanzahl)
+  // 5. Mobilitäts-Vergleich & Kostenaufschlüsselung
   const personen = Math.max(1, parseInt($("personen").value, 10) || 1);
-  const zugPreis100 = Math.max(0, parseFloat($("zugPreis100").value) || 0);
-  const radPreis = Math.max(0, parseFloat($("radPreis").value) || 0);
-  const radJahre = Math.max(1, parseFloat($("radJahre").value) || 20);
-  const radWartung = Math.max(0, parseFloat($("radWartung").value) || 0);
-  const radKmJahr = Math.max(100, parseFloat($("radKmJahr").value) || 6000);
+  const zugPreis100 = Math.max(0, num("zugPreis100", 12));
+  const zugSpeed = Math.max(20, num("zugSpeed", 90));
+  const radPreis = Math.max(0, num("radPreis", 4000));
+  const radJahre = Math.max(1, num("radJahre", 20));
+  const radWartung = Math.max(0, num("radWartung", 150));
+  const radVers = Math.max(0, num("radVers", 0));
+  const radKmJahr = Math.max(100, num("radKmJahr", 6000));
+  const radSpeed = Math.max(5, num("radSpeed", 20));
   const pv5Modus = $("pv5Modus").value;
 
-  const radProKmPers = (radPreis / radJahre + radWartung) / radKmJahr;
-  const radGesamt = radProKmPers * distKm * personen;
-  const radStunden = distKm / 20;
+  const radJahrProPers = radPreis / radJahre + radWartung + radVers;
+  const radProKmPers = radJahrProPers / radKmJahr;
+  const radFahrt = radProKmPers * distKm * personen;
+  const radJahr = radJahrProPers * personen;
+  const radHours = distKm / radSpeed;
 
-  const zugGesamt = (distKm / 100) * zugPreis100 * personen;
-  const pv5GrenzGesamt = stromKosten + distKm * 0.04;
-  const pv5Vergleich = pv5Modus === "grenz" ? pv5GrenzGesamt : reisekostenGesamt;
+  const zugProKmPers = zugPreis100 / 100;
+  const zugFahrt = zugProKmPers * distKm * personen;
+  const zugJahr = zugProKmPers * jahresKm * personen;
+  const zugHours = distKm / zugSpeed;
 
-  $("outMobRad").textContent = `${radGesamt.toFixed(2)} €`;
-  $("outMobRadDetail").textContent = `${(radGesamt / personen).toFixed(2)} €/Pers. (${radProKmPers.toFixed(3)} €/km) · ~${formatDuration(radStunden)}`;
-  $("outMobZug").textContent = `${zugGesamt.toFixed(2)} €`;
-  $("outMobZugDetail").textContent = `${(zugGesamt / personen).toFixed(2)} €/Pers. (${(zugPreis100 / 100).toFixed(2)} €/km)`;
-  $("outMobPv5").textContent = `${pv5Vergleich.toFixed(2)} €`;
-  $("outMobPv5Detail").textContent = `${(pv5Vergleich / personen).toFixed(2)} €/Pers. (${(pv5Vergleich / distKm).toFixed(2)} €/km · ${pv5Modus === "grenz" ? "Grenzkosten" : "Vollkosten"})`;
+  const pv5GrenzProKm = stromProKm + (pv5Wartung + pv5Reifen) / jahresKm;
+  const pv5MobFahrt = pv5Modus === "grenz" ? pv5GrenzProKm * distKm : reisekostenGesamt;
+  const pv5MobJahr = pv5Modus === "grenz" ? pv5AlltagStromJahr + pv5Wartung + pv5Reifen : pv5JahrGesamt;
+  const pv5MobLabel = pv5Modus === "grenz" ? "Kia PV5 (Grenzk.)" : "Kia PV5 (Vollk.)";
 
-  const options = [
-    { id: "kpiRad", name: "Fahrrad", cost: radGesamt },
-    { id: "kpiZug", name: "Zug (Bahn)", cost: zugGesamt },
-    { id: "kpiPv5", name: "Kia PV5", cost: pv5Vergleich }
+  const rows = [
+    {
+      name: "Fahrrad",
+      sub: `${formatDuration(radHours)} · ${personen} P.`,
+      fahrt: radFahrt,
+      proKm: radProKmPers * personen,
+      jahr: radJahr,
+      proStd: radFahrt / radHours
+    },
+    {
+      name: "Zug (Bahn)",
+      sub: `${formatDuration(zugHours)} · ${personen} P.`,
+      fahrt: zugFahrt,
+      proKm: zugProKmPers * personen,
+      jahr: zugJahr,
+      proStd: zugFahrt / zugHours
+    },
+    {
+      name: pv5MobLabel,
+      sub: `${formatDuration(totalHours)} · ${(pv5MobFahrt / personen).toFixed(2)} €/P.`,
+      fahrt: pv5MobFahrt,
+      proKm: pv5MobFahrt / distKm,
+      jahr: pv5MobJahr,
+      proStd: pv5MobFahrt / totalHours
+    },
+    {
+      name: "Alter Diesel",
+      sub: `${formatDuration(driveHours)} · ${(dieselFahrt / personen).toFixed(2)} €/P.`,
+      fahrt: dieselFahrt,
+      proKm: dieselProKm,
+      jahr: dieselJahrGesamt,
+      proStd: dieselFahrt / driveHours
+    }
   ];
-  options.sort((a, b) => a.cost - b.cost);
-  const winner = options[0];
-  options.forEach((o) => $(o.id).classList.toggle("highlight", o.id === winner.id));
 
-  const radHinweis = distKm > 80 && winner.id === "kpiRad"
-    ? ` (Hinweis: ${distKm} km sind per Rad eher Mehrtagestour – für Motorisierte ist ${options[1].name} mit ${options[1].cost.toFixed(2)} € günstiger)`
+  const sorted = [...rows].sort((a, b) => a.fahrt - b.fahrt);
+  const winner = sorted[0];
+  const radHinweis = distKm > 80 && winner.name === "Fahrrad"
+    ? ` (Motorisiert am günstigsten: ${sorted[1].name} mit ${sorted[1].fahrt.toFixed(2)} €)`
     : "";
-  $("mobSieger").textContent = `Am günstigsten (${personen} ${personen === 1 ? "Person" : "Personen"}, ${distKm} km): ${winner.name} mit ${winner.cost.toFixed(2)} €${radHinweis}`;
+  $("mobSieger").textContent = `Am günstigsten (${personen} ${personen === 1 ? "Person" : "Personen"}, ${distKm} km): ${winner.name} mit ${winner.fahrt.toFixed(2)} €${radHinweis}`;
+
+  $("mobTableBody").innerHTML = rows.map((r) => `
+    <tr class="${r.name === winner.name ? "row-winner" : ""}">
+      <td>${r.name}<small>${r.sub}</small></td>
+      <td>${r.fahrt.toFixed(2)} €</td>
+      <td>${r.proKm.toFixed(2)} €</td>
+      <td>${Math.round(r.jahr).toLocaleString("de-DE")} €</td>
+      <td>${Math.round(r.jahr / 12).toLocaleString("de-DE")} €</td>
+      <td>${r.proStd.toFixed(2)} €</td>
+    </tr>
+  `).join("");
 }
 
-// Kostenloses Geocoding (Nominatim) + Routing (OSRM inkl. Steps für Autobahn/Land/Stadt)
+// Kostenloses Geocoding (Nominatim) + Routing (OSRM)
 async function geocode(query) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
   const res = await fetch(url, { headers: { "Accept-Language": "de" } });
@@ -220,14 +381,9 @@ function classifyRoadShares(steps) {
     if (dist <= 0) continue;
     const speedKmh = dur > 0 ? (dist / dur) * 3.6 : 50;
     const ref = (s.ref || "").toUpperCase();
-    // Autobahn: A-Nummer oder hohes Tempo (>= 85 km/h)
-    if (/^A\s?\d/.test(ref) || speedKmh >= 85) {
-      dA += dist;
-    } else if (speedKmh >= 50) {
-      dL += dist;
-    } else {
-      dS += dist;
-    }
+    if (/^A\s?\d/.test(ref) || speedKmh >= 85) dA += dist;
+    else if (speedKmh >= 50) dL += dist;
+    else dS += dist;
   }
   const total = dA + dL + dS || 1;
   const pA = Math.round((dA / total) * 100);
@@ -269,49 +425,17 @@ async function fetchRoute() {
   }
 }
 
-// Beispieladressen (persönliche Orte werden ausschließlich lokal im Browser via localStorage gespeichert)
-const STORAGE_KEY = "kia_pv5_addresses_v1";
-const DEFAULT_ADDRESSES = [
-  { label: "Home", address: "München" },
-  { label: "Arbeiten", address: "Augsburg" },
-  { label: "Wochenende", address: "Garmisch-Partenkirchen" },
-  { label: "Urlaub", address: "Hamburg" }
-];
-
-function loadAddresses() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (Array.isArray(saved) && saved.length) return saved;
-  } catch {}
-  return DEFAULT_ADDRESSES.map((a) => ({ ...a }));
-}
-
-let addresses = loadAddresses();
-
-function saveAddresses() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(addresses));
-    const hint = $("addrSavedHint");
-    if (hint) {
-      hint.textContent = "Lokal gespeichert ✓";
-      setTimeout(() => { hint.textContent = ""; }, 2000);
-    }
-  } catch {}
-}
-
 function renderAddresses() {
-  // Dropdowns für Start & Ziel befüllen
   for (const selId of ["startPreset", "zielPreset"]) {
     const sel = $(selId);
     sel.innerHTML = `<option value="">– Gespeicherte Adresse wählen –</option>` +
       addresses.map((a, i) => `<option value="${i}">${a.label}: ${a.address}</option>`).join("");
   }
 
-  // Schnellwahl-Chips (setzt Ziel & berechnet Route direkt ab aktuellem Start)
   const chips = $("quickChips");
   chips.innerHTML = "";
   addresses.forEach((a, i) => {
-    if (i === 0) return; // Home ist Standard-Start
+    if (i === 0) return;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "chip";
@@ -325,7 +449,6 @@ function renderAddresses() {
     chips.appendChild(btn);
   });
 
-  // Editor-Zeilen rendern
   const list = $("addrList");
   list.innerHTML = "";
   addresses.forEach((a, i) => {
@@ -335,7 +458,7 @@ function renderAddresses() {
     const inpLabel = document.createElement("input");
     inpLabel.type = "text";
     inpLabel.value = a.label;
-    inpLabel.placeholder = "Name (z. B. Home)";
+    inpLabel.placeholder = "Name";
     inpLabel.addEventListener("change", () => {
       addresses[i].label = inpLabel.value.trim() || "Ort";
       saveAddresses();
@@ -356,7 +479,6 @@ function renderAddresses() {
     delBtn.type = "button";
     delBtn.className = "btn-secondary";
     delBtn.textContent = "✕";
-    delBtn.title = "Löschen";
     delBtn.addEventListener("click", () => {
       addresses.splice(i, 1);
       saveAddresses();
@@ -368,7 +490,40 @@ function renderAddresses() {
   });
 }
 
-// Events
+// Profil Import / Export Events
+$("profileToggleBtn").addEventListener("click", () => {
+  $("profileBox").classList.toggle("hidden");
+});
+$("profileExportBtn").addEventListener("click", async () => {
+  const code = JSON.stringify(getProfileObject());
+  const ta = $("profileCodeInput");
+  ta.value = code;
+  ta.focus();
+  ta.select();
+  try {
+    await navigator.clipboard.writeText(code);
+    showHint("profileHint", "Profil-Code kopiert ✓");
+  } catch {
+    showHint("profileHint", "Code markiert – bitte kopieren");
+  }
+});
+$("profileApplyBtn").addEventListener("click", () => {
+  const raw = $("profileCodeInput").value.trim();
+  if (!raw) { showHint("profileHint", "Bitte Code einfügen"); return; }
+  try {
+    const msg = applyProfileImport(raw);
+    showHint("profileHint", msg);
+  } catch {
+    showHint("profileHint", "Ungültiger JSON-Code");
+  }
+});
+$("profileResetBtn").addEventListener("click", () => {
+  localStorage.removeItem(PROFILE_STORAGE_KEY);
+  localStorage.removeItem(ADDR_STORAGE_KEY);
+  location.reload();
+});
+
+// Adress-Editor Events
 $("startPreset").addEventListener("change", (e) => {
   const item = addresses[e.target.value];
   if (item) { $("start").value = item.address; e.target.value = ""; }
@@ -378,8 +533,7 @@ $("zielPreset").addEventListener("change", (e) => {
   if (item) { $("ziel").value = item.address; e.target.value = ""; fetchRoute(); }
 });
 $("addrEditBtn").addEventListener("click", () => {
-  const ed = $("addrEditor");
-  const hidden = ed.classList.toggle("hidden");
+  const hidden = $("addrEditor").classList.toggle("hidden");
   $("addrEditBtn").textContent = hidden ? "Adressen bearbeiten" : "Fertig";
 });
 $("addrAddBtn").addEventListener("click", () => {
@@ -387,56 +541,35 @@ $("addrAddBtn").addEventListener("click", () => {
   saveAddresses();
   renderAddresses();
 });
-function showAddrHint(msg) {
-  const hint = $("addrSavedHint");
-  if (!hint) return;
-  hint.textContent = msg;
-  setTimeout(() => { if (hint.textContent === msg) hint.textContent = ""; }, 3000);
-}
-
 $("addrExportBtn").addEventListener("click", async () => {
   const code = JSON.stringify(addresses);
-  const box = $("addrIoBox");
   const ta = $("addrCodeInput");
-  box.classList.remove("hidden");
+  $("addrIoBox").classList.remove("hidden");
   ta.value = code;
   ta.focus();
   ta.select();
   try {
     await navigator.clipboard.writeText(code);
-    showAddrHint("Export-Code kopiert ✓");
+    showHint("addrSavedHint", "Export-Code kopiert ✓");
   } catch {
-    showAddrHint("Code unten markiert – einfach kopieren");
+    showHint("addrSavedHint", "Code unten markiert – bitte kopieren");
   }
 });
 $("addrImportBtn").addEventListener("click", () => {
-  const box = $("addrIoBox");
-  const ta = $("addrCodeInput");
-  box.classList.remove("hidden");
-  ta.value = "";
-  ta.focus();
+  $("addrIoBox").classList.remove("hidden");
+  $("addrCodeInput").value = "";
+  $("addrCodeInput").focus();
 });
-$("addrIoCloseBtn").addEventListener("click", () => {
-  $("addrIoBox").classList.add("hidden");
-});
+$("addrIoCloseBtn").addEventListener("click", () => $("addrIoBox").classList.add("hidden"));
 $("addrApplyBtn").addEventListener("click", () => {
   const raw = $("addrCodeInput").value.trim();
-  if (!raw) { showAddrHint("Bitte Code einfügen"); return; }
+  if (!raw) { showHint("addrSavedHint", "Bitte Code einfügen"); return; }
   try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || !parsed.length) throw new Error();
-    const cleaned = parsed
-      .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
-      .map((x) => ({ label: x.label.trim() || "Ort", address: x.address.trim() }));
-    if (!cleaned.length) throw new Error();
-    addresses = cleaned;
-    saveAddresses();
-    renderAddresses();
-    if (addresses[0]?.address) $("start").value = addresses[0].address;
+    const msg = applyProfileImport(raw);
     $("addrIoBox").classList.add("hidden");
-    showAddrHint(`${cleaned.length} Orte lokal importiert ✓`);
+    showHint("addrSavedHint", msg);
   } catch {
-    showAddrHint("Ungültiger Code – bitte komplettes [...] einfügen");
+    showHint("addrSavedHint", "Ungültiger Code");
   }
 });
 $("addrResetBtn").addEventListener("click", () => {
@@ -445,27 +578,40 @@ $("addrResetBtn").addEventListener("click", () => {
   renderAddresses();
 });
 
+// Fahrzeug- & Rechen-Events
 $("variante").addEventListener("change", () => {
   $("kaufpreis").value = MODELS[$("variante").value].defaultPrice;
+  saveProfileLocal();
+  calculate();
+});
+$("haltedauer").addEventListener("input", () => {
+  $("restwertPct").value = defaultResidualPct(Math.max(1, num("haltedauer", 15)));
+  saveProfileLocal();
   calculate();
 });
 $("routeBtn").addEventListener("click", fetchRoute);
 $("mobToggleBtn").addEventListener("click", () => {
-  const card = $("mobCard");
-  const isHidden = card.classList.toggle("hidden");
-  $("mobToggleBtn").textContent = isHidden
-    ? "Mobilitäts-Kostenrechner: Fahrrad vs. Zug vs. PV5 ▾"
+  const hidden = $("mobCard").classList.toggle("hidden");
+  $("mobToggleBtn").textContent = hidden
+    ? "Mobilitäts-Kostenrechner & Aufschlüsselung: Fahrrad · Zug · PV5 · Diesel ▾"
     : "Mobilitäts-Kostenrechner ausblenden ▴";
 });
 
 [
   "distanz", "pctAutobahn", "pctLand", "pctStadt",
-  "speed", "ac", "heizung", "sitzheizung",
-  "kaufpreis", "haltedauer", "jahresKm", "preisAc", "preisDc", "pv5FixJahr",
-  "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselFixJahr",
-  "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radKmJahr"
-].forEach((id) => $(id).addEventListener("input", calculate));
-$("pv5Modus").addEventListener("change", calculate);
+  "ac", "heizung", "sitzheizung",
+  ...PROFILE_FIELDS
+].forEach((id) => {
+  $(id).addEventListener("input", () => {
+    if (PROFILE_FIELDS.includes(id)) saveProfileLocal();
+    calculate();
+  });
+});
+$("pv5Modus").addEventListener("change", () => { saveProfileLocal(); calculate(); });
 
+loadProfileLocal();
 renderAddresses();
+if (addresses[0]?.address && addresses[0].address !== "München") {
+  $("start").value = addresses[0].address;
+}
 calculate();

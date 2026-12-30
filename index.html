@@ -4,13 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kia PV5 – Reichweiten- & Fahrtkostenrechner</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <main class="container">
     <header>
-      <h1>Kia PV5 Rechner</h1>
-      <p class="subtitle">Schlanker Reichweiten-, Ladestopp- &amp; Fahrtkostenrechner (Basis: reale Test- &amp; WLTP-Daten)</p>
+      <div class="section-head">
+        <div>
+          <h1>Kia PV5 Rechner</h1>
+          <p class="subtitle">Schlanker Reichweiten-, Ladestopp- &amp; Mobilitätskostenrechner</p>
+        </div>
+        <button type="button" id="profileToggleBtn" class="btn-secondary">Profil Import / Export</button>
+      </div>
+      <div id="profileBox" class="addr-editor hidden" style="margin-top:0.75rem;margin-bottom:0;">
+        <p class="hint" style="margin:0 0 0.5rem;">Importiert/exportiert dein komplettes Profil (Kia PV5, Diesel, Fahrrad, Zug &amp; Adressen) oder nur Adressen – alles bleibt lokal im Browser.</p>
+        <textarea id="profileCodeInput" class="code-ta" rows="4" placeholder="Profil-Code (JSON) hier einfügen…"></textarea>
+        <div class="addr-actions">
+          <button type="button" id="profileApplyBtn">Import übernehmen</button>
+          <button type="button" id="profileExportBtn" class="btn-secondary">Aktuelles Profil exportieren</button>
+          <button type="button" id="profileResetBtn" class="btn-secondary">Standardwerte</button>
+          <span id="profileHint" class="hint" style="margin:0;"></span>
+        </div>
+      </div>
     </header>
 
     <section class="card">
@@ -30,7 +45,7 @@
           <span id="addrSavedHint" class="hint" style="margin:0;"></span>
         </div>
         <div id="addrIoBox" class="addr-io hidden">
-          <textarea id="addrCodeInput" rows="3" placeholder="Adress-Code (JSON) hier einfügen…"></textarea>
+          <textarea id="addrCodeInput" class="code-ta" rows="3" placeholder="Adress-Code (JSON) hier einfügen…"></textarea>
           <div class="addr-actions">
             <button type="button" id="addrApplyBtn">Übernehmen</button>
             <button type="button" id="addrIoCloseBtn" class="btn-secondary">Schließen</button>
@@ -94,52 +109,75 @@
     </section>
 
     <section class="card">
-      <h2>3. Kosten &amp; Haltung (Kia PV5)</h2>
-      <div class="grid-3">
+      <h2>3. Kosten &amp; Haltung (Kia PV5 – alle editierbar)</h2>
+      <div class="grid-4">
         <label>Kaufpreis (€)
           <input type="number" id="kaufpreis" value="42690" min="5000" max="100000" step="100">
         </label>
-        <label>Haltedauer (Jahre)
-          <input type="number" id="haltedauer" value="15" min="1" max="20" step="1">
+        <label>Haltedauer (J.)
+          <input type="number" id="haltedauer" value="15" min="1" max="25" step="1">
         </label>
-        <label>Fahrleistung (km/Jahr)
+        <label>Restwert (%)
+          <input type="number" id="restwertPct" value="9" min="0" max="80" step="1">
+        </label>
+        <label>Fahrleistung (km/J.)
           <input type="number" id="jahresKm" value="15000" min="2000" max="100000" step="1000">
         </label>
       </div>
-      <div class="grid-3" style="margin-top:0.75rem;">
-        <label>Strompreis AC (€/kWh)
+      <div class="grid-4" style="margin-top:0.75rem;">
+        <label>Strom AC (€/kWh)
           <input type="number" id="preisAc" value="0.35" min="0.05" max="1.50" step="0.01">
         </label>
-        <label>Strompreis DC (€/kWh)
+        <label>Strom DC (€/kWh)
           <input type="number" id="preisDc" value="0.55" min="0.10" max="1.50" step="0.01">
         </label>
-        <label>Steuer + Vers. (€/Jahr)
-          <input type="number" id="pv5FixJahr" value="750" min="0" max="5000" step="50">
+        <label>Versicherung (€/J.)
+          <input type="number" id="pv5Vers" value="700" min="0" max="5000" step="25">
+        </label>
+        <label>Kfz-Steuer (€/J.)
+          <input type="number" id="pv5Steuer" value="40" min="0" max="1000" step="10">
+        </label>
+      </div>
+      <div class="grid-3" style="margin-top:0.75rem;">
+        <label>Wartung/Inspekt. (€/J.)
+          <input type="number" id="pv5Wartung" value="250" min="0" max="3000" step="25">
+        </label>
+        <label>Reifen (€/J.)
+          <input type="number" id="pv5Reifen" value="200" min="0" max="2000" step="25">
+        </label>
+        <label>THG-Prämie (€/J., −)
+          <input type="number" id="pv5Thg" value="80" min="0" max="500" step="10">
         </label>
       </div>
     </section>
 
     <section class="card">
       <h2>4. Vergleich: Alter Diesel</h2>
-      <div class="grid-2">
+      <div class="grid-3">
         <label>Verbrauch (l/100 km)
           <input type="number" id="dieselVerbrauch" value="9" min="3" max="25" step="0.5">
         </label>
         <label>Dieselpreis (€/l)
           <input type="number" id="dieselPreis" value="2.00" min="0.50" max="4.00" step="0.05">
         </label>
-        <label>Reparatur/Wartung (€/Jahr)
+        <label>Reparatur/Wart. (€/J.)
           <input type="number" id="dieselReparatur" value="2000" min="0" max="15000" step="100">
         </label>
-        <label>Steuer + Vers. (€/Jahr)
-          <input type="number" id="dieselFixJahr" value="900" min="0" max="5000" step="50">
+        <label>Reifen (€/J.)
+          <input type="number" id="dieselReifen" value="180" min="0" max="2000" step="20">
+        </label>
+        <label>Versicherung (€/J.)
+          <input type="number" id="dieselVers" value="520" min="0" max="5000" step="20">
+        </label>
+        <label>Kfz-Steuer (€/J.)
+          <input type="number" id="dieselSteuer" value="380" min="0" max="2000" step="10">
         </label>
       </div>
-      <p class="hint">Annahme alter Diesel: abgeschrieben (0 € Wertverlust). Jahresvergleich nutzt beim PV5 einen realistischen Alltags-Mix (19,5 kWh/100 km, 80 % AC / 20 % DC) statt der Urlaubs-Autobahnstrecke.</p>
+      <p class="hint">Annahme alter Diesel: abgeschrieben (0 € Wertverlust). Jahresvergleich nutzt beim PV5 einen Alltags-Mix (19 kWh/100 km, 80 % AC / 20 % DC).</p>
     </section>
 
     <section class="card results" id="ergebnis">
-      <h2>Ergebnis</h2>
+      <h2>Ergebnis (Kia PV5)</h2>
       <div class="kpi-grid">
         <div class="kpi">
           <span class="kpi-label">Realverbrauch (Mix)</span>
@@ -181,17 +219,15 @@
           <small id="outDiffJahr">–</small>
         </div>
       </div>
-      <p class="hint" style="margin-top:1rem;" id="outAnnahmen">
-        Annahmen: Start mit 100 % SoC, Laden 10→80 % (Ø ~85 kW DC), Ziel mind. 10 %. Restwert dynamisch nach Haltedauer (z. B. ~7 % nach 15 Jahren) + 0,04 €/km Wartung/Reifen.
-      </p>
+      <p class="hint" style="margin-top:1rem;" id="outAnnahmen"></p>
     </section>
 
     <div class="toggle-wrap">
-      <button type="button" id="mobToggleBtn" class="toggle-btn">Mobilitäts-Kostenrechner: Fahrrad vs. Zug vs. PV5 ▾</button>
+      <button type="button" id="mobToggleBtn" class="toggle-btn">Mobilitäts-Kostenrechner &amp; Aufschlüsselung: Fahrrad · Zug · PV5 · Diesel ▾</button>
     </div>
 
     <section class="card hidden" id="mobCard">
-      <h2>5. Mobilitäts-Vergleich (nach Personenanzahl)</h2>
+      <h2>5. Mobilitäts-Vergleich &amp; Kostenaufschlüsselung</h2>
       <div class="grid-3">
         <label>Personenanzahl
           <input type="number" id="personen" value="3" min="1" max="7" step="1">
@@ -199,10 +235,10 @@
         <label>Zugpreis (€/100 km/Pers.)
           <input type="number" id="zugPreis100" value="12" min="1" max="60" step="1">
         </label>
-        <label>PV5-Berechnung
+        <label>PV5-Vergleichsbasis
           <select id="pv5Modus">
             <option value="voll" selected>Vollkosten (inkl. Kaufpreis)</option>
-            <option value="grenz">Grenzkosten (nur Strom+Wart.)</option>
+            <option value="grenz">Grenzkosten (Strom+Wart./Reif.)</option>
           </select>
         </label>
       </div>
@@ -217,32 +253,41 @@
         <label>Rad-Wartung (€/J.)
           <input type="number" id="radWartung" value="150" min="0" max="2000" step="10">
         </label>
+        <label>Rad-Vers./Sonst. (€/J.)
+          <input type="number" id="radVers" value="0" min="0" max="1000" step="10">
+        </label>
+      </div>
+      <div class="grid-3" style="margin-top:0.75rem;">
         <label>Rad-km / Jahr
           <input type="number" id="radKmJahr" value="6000" min="200" max="30000" step="500">
+        </label>
+        <label>Rad Ø Tempo (km/h)
+          <input type="number" id="radSpeed" value="20" min="8" max="40" step="1">
+        </label>
+        <label>Zug Ø Tempo (km/h)
+          <input type="number" id="zugSpeed" value="90" min="30" max="200" step="5">
         </label>
       </div>
 
       <p id="mobSieger" class="winner-banner">–</p>
 
-      <div class="kpi-grid" style="margin-top:0.75rem;">
-        <div class="kpi" id="kpiRad">
-          <span class="kpi-label">Fahrrad</span>
-          <strong id="outMobRad">–</strong>
-          <small id="outMobRadDetail">–</small>
-        </div>
-        <div class="kpi" id="kpiZug">
-          <span class="kpi-label">Zug (Bahn)</span>
-          <strong id="outMobZug">–</strong>
-          <small id="outMobZugDetail">–</small>
-        </div>
-        <div class="kpi" id="kpiPv5">
-          <span class="kpi-label">Kia PV5</span>
-          <strong id="outMobPv5">–</strong>
-          <small id="outMobPv5Detail">–</small>
-        </div>
+      <div class="table-wrap">
+        <table class="cost-table">
+          <thead>
+            <tr>
+              <th>Mobilitätsart</th>
+              <th>Diese Fahrt</th>
+              <th>€/km</th>
+              <th>€/Jahr</th>
+              <th>€/Monat</th>
+              <th>€/Std.</th>
+            </tr>
+          </thead>
+          <tbody id="mobTableBody"></tbody>
+        </table>
       </div>
       <p class="hint" style="margin-top:0.75rem;">
-        Fahrrad: Kosten/km = (Kaufpreis / Haltedauer + Wartung) / Jahres-km × Personen (Ø 20 km/h). Zug: Preis/100 km × Personen (Standard 12 € ≈ Sparpreis/BC25).
+        Jahres-/Monatswerte: Kia PV5 &amp; Diesel auf eingestellte Jahresfahrleistung (Alltags-Mix), Fahrrad auf eigene Jahres-km × Personen, Zug auf Jahresfahrleistung × Personen. €/Std. = Fahrtkosten geteilt durch jeweilige Reisezeit.
       </p>
     </section>
 
@@ -250,6 +295,6 @@
       <small>Datenquellen: Kia Deutschland Preisliste 2026, EV-Database, ADAC-Test Kia PV5 · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

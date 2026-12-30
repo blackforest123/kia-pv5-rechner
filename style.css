@@ -197,7 +197,7 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .addr-row input { padding: 0.35rem 0.5rem; font-size: 0.84rem; }
 .addr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 .addr-io { margin-top: 0.65rem; }
-.addr-io textarea {
+.code-ta {
   width: 100%;
   padding: 0.5rem;
   border: 1px solid var(--border);
@@ -205,6 +205,22 @@ button:disabled { opacity: 0.55; cursor: wait; }
   background: var(--card);
   color: var(--text);
   font-family: ui-monospace, monospace;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
 }
+.table-wrap { overflow-x: auto; margin-top: 0.85rem; }
+.cost-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.cost-table th, .cost-table td {
+  padding: 0.55rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.cost-table th:first-child, .cost-table td:first-child { text-align: left; font-weight: 600; }
+.cost-table th { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
+.cost-table tr.row-winner { background: var(--accent-bg); }
+.cost-table td small { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 400; }
 footer { text-align: center; color: var(--muted); margin-top: 1rem; }
