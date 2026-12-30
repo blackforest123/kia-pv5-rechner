@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -205,19 +205,45 @@
         </div>
       </div>
 
+      <div class="kpi-grid" style="margin-top:0.7rem;">
+        <div class="kpi">
+          <span class="kpi-label">Laufend (o. Energie)</span>
+          <strong id="outLaufendJahr" class="num">–</strong>
+          <small id="outLaufendMonat">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Energiekosten</span>
+          <strong id="outEnergieJahr" class="num">–</strong>
+          <small id="outEnergieMonat">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Abschreibung (0 %)</span>
+          <strong id="outAbschrJahr" class="num">–</strong>
+          <small id="outAbschrMonat">–</small>
+        </div>
+        <div class="kpi highlight">
+          <span class="kpi-label">ETF-Sparrate (Ersatz)</span>
+          <strong id="outEtfMonat" class="num">–</strong>
+          <small id="outEtfDetail">–</small>
+        </div>
+      </div>
+
       <div class="rec-box">
         <h3>Größte Spar- &amp; CO₂-Hebel für dein Setup</h3>
         <ul id="outEmpfehlungen" class="rec-list"></ul>
       </div>
 
       <details class="sub-details">
-        <summary>Einkommen, Schranke &amp; CO₂e-Parameter anpassen</summary>
-        <div class="grid-3" style="margin-top:0.75rem;">
+        <summary>Einkommen, Schranke, ETF &amp; CO₂e-Parameter anpassen</summary>
+        <div class="grid-4" style="margin-top:0.75rem;">
           <label>Netto-Einkommen (€/M.)
             <input type="number" id="einkommenMonat" value="3500" min="500" max="50000" step="100">
           </label>
           <label>Max. Mobilität (% EK)
             <input type="number" id="mobSchrankePct" value="10" min="1" max="50" step="1">
+          </label>
+          <label>ETF-Rendite (%/J.)
+            <input type="number" id="etfRendite" value="5" min="0" max="15" step="0.5">
           </label>
           <label>Aktives Auto
             <select id="autoAktiv">
@@ -436,6 +462,6 @@
       <small>Mobilitätskosten-Rechner · Fahrzeug-Basiswerte: EV-Database, ADAC, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

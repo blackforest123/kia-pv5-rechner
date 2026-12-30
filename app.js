@@ -43,7 +43,7 @@ const PROFILE_FIELDS = [
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
-  "autoAktiv", "einkommenMonat", "mobSchrankePct", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
+  "autoAktiv", "einkommenMonat", "mobSchrankePct", "etfRendite", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
   "profRadTagKm", "profRadTage", "profSonstKm", "profUmlandMonat", "profUmlandKm",
   "profUrlaubJahr", "profUrlaubKm", "profAutoSync"
 ];
@@ -450,6 +450,50 @@ function calculate() {
     ? `Im Soll (−${Math.round(sollDiffMonat)} €/M. Puffer)`
     : `Über Soll (+${Math.round(Math.abs(sollDiffMonat))} €/M.)`;
   $("outSollSplit").textContent = `${istEkPct.toFixed(1)} % vom EK · Schranke: max. ${mobSchrankePct} % (${Math.round(sollMonat)} €/M.)`;
+
+  // Aufschlüsselung: Laufende Kosten (ohne Energie/Abschreibung), Energie, Abschreibung & ETF-Sparrate
+  const etfRendite = Math.max(0, num("etfRendite", 5));
+  const monthlySinkingFund = (targetEuro, years, annualRatePct) => {
+    const n = Math.max(1, Math.round(years * 12));
+    if (targetEuro <= 0) return 0;
+    const r = annualRatePct / 100 / 12;
+    if (r <= 0) return targetEuro / n;
+    return (targetEuro * r) / (Math.pow(1 + r, n) - 1);
+  };
+
+  const pv5LaufendJahr = pv5Vers + pv5Steuer + pv5Wartung + pv5Reifen - pv5Thg;
+  const dieselLaufendJahr = dieselRep + dieselReifen + dieselVers + dieselSteuer;
+  const dieselEnergieJahr = jahresKm * dieselSpritProKm;
+  const radLaufendJahr = (radWartung + radVers) * personen;
+  const radAbschrJahr = (radPreis / radJahre) * personen;
+
+  const autoLaufendJahr = autoAktiv === "diesel" ? dieselLaufendJahr : pv5LaufendJahr;
+  const autoEnergieJahr = autoAktiv === "diesel" ? dieselEnergieJahr : pv5AlltagStromJahr;
+  const autoAbschrJahr = autoAktiv === "diesel" ? dieselWertverlustJahr : wertverlustJahr;
+  const autoZielKapital = autoAktiv === "diesel"
+    ? dieselKaufpreis * (1 - dieselRestwertPct / 100)
+    : (kaufpreis - restwertEuro);
+  const autoHaltJahre = autoAktiv === "diesel" ? dieselHaltedauer : haltedauer;
+
+  const gesamtLaufendJahr = autoLaufendJahr + radLaufendJahr + zugJahrBudget;
+  const gesamtEnergieJahr = autoEnergieJahr;
+  const gesamtAbschrJahr = autoAbschrJahr + radAbschrJahr;
+
+  const etfAutoMonat = monthlySinkingFund(autoZielKapital, autoHaltJahre, etfRendite);
+  const etfRadMonat = monthlySinkingFund(radPreis * personen, radJahre, etfRendite);
+  const etfGesamtMonat = etfAutoMonat + etfRadMonat;
+  const abschrOhneZinsMonat = gesamtAbschrJahr / 12;
+  const zinsVorteilMonat = Math.max(0, abschrOhneZinsMonat - etfGesamtMonat);
+  const cashflowMitEtfMonat = (gesamtLaufendJahr + gesamtEnergieJahr) / 12 + etfGesamtMonat;
+
+  $("outLaufendJahr").textContent = `${Math.round(gesamtLaufendJahr).toLocaleString("de-DE")} €/J.`;
+  $("outLaufendMonat").textContent = `${Math.round(gesamtLaufendJahr / 12)} €/M. (Fix, Wart., Zug)`;
+  $("outEnergieJahr").textContent = `${Math.round(gesamtEnergieJahr).toLocaleString("de-DE")} €/J.`;
+  $("outEnergieMonat").textContent = `${Math.round(gesamtEnergieJahr / 12)} €/M. (${autoAktiv === "diesel" ? "Diesel" : "Strom"})`;
+  $("outAbschrJahr").textContent = `${Math.round(gesamtAbschrJahr).toLocaleString("de-DE")} €/J.`;
+  $("outAbschrMonat").textContent = `${Math.round(abschrOhneZinsMonat)} €/M. (Auto + Rad)`;
+  $("outEtfMonat").textContent = `${Math.round(etfGesamtMonat)} €/Monat`;
+  $("outEtfDetail").textContent = `bei ${etfRendite} % p.a. (−${Math.round(zinsVorteilMonat)} €/M.) · Cashflow: ${Math.round(cashflowMitEtfMonat)} €/M.`;
 
   const pv5StromKwhJahr = (jahresKm / 100) * 19.0 * 1.08;
   const pv5Co2Betrieb = (pv5StromKwhJahr * stromCo2) / 1000;
