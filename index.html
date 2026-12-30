@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kia PV5 – Reichweiten- & Fahrtkostenrechner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>Kia PV5 Rechner</h1>
+      <p class="subtitle">Schlanker Reichweiten-, Ladestopp- &amp; Fahrtkostenrechner (Basis: reale Test- &amp; WLTP-Daten)</p>
+    </header>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>1. Strecke</h2>
+        <button type="button" id="addrEditBtn" class="btn-secondary">Adressen bearbeiten</button>
+      </div>
+
+      <div id="addrEditor" class="addr-editor hidden">
+        <p class="hint" style="margin:0 0 0.5rem;">Deine Adressen werden ausschließlich lokal in deinem Browser gespeichert (nicht online).</p>
+        <div id="addrList"></div>
+        <div class="addr-actions">
+          <button type="button" id="addrAddBtn" class="btn-secondary">+ Adresse</button>
+          <button type="button" id="addrResetBtn" class="btn-secondary">Beispiele zurücksetzen</button>
+          <span id="addrSavedHint" class="hint" style="margin:0;"></span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <label>Start
+          <select id="startPreset" class="preset-select"></select>
+          <input type="text" id="start" value="München" placeholder="z. B. Dein Wohnort">
+        </label>
+        <label>Ziel
+          <select id="zielPreset" class="preset-select"></select>
+          <input type="text" id="ziel" value="Hamburg" placeholder="z. B. Zielort">
+        </label>
+      </div>
+
+      <div id="quickChips" class="chips"></div>
+
+      <div class="route-row">
+        <button type="button" id="routeBtn">Route berechnen (OSM)</button>
+        <label class="inline-km">oder Distanz direkt (km):
+          <input type="number" id="distanz" value="775" min="1" max="5000" step="1">
+        </label>
+      </div>
+      <p id="routeStatus" class="hint">Beispielstrecke: München → Hamburg (775 km). Eigene Orte oben über „Adressen bearbeiten“ lokal speichern.</p>
+      <div class="grid-3" style="margin-top:0.75rem;">
+        <label>Autobahn (%)
+          <input type="number" id="pctAutobahn" value="85" min="0" max="100" step="5">
+        </label>
+        <label>Landstraße (%)
+          <input type="number" id="pctLand" value="10" min="0" max="100" step="5">
+        </label>
+        <label>Stadt (%)
+          <input type="number" id="pctStadt" value="5" min="0" max="100" step="5">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Fahrzeug &amp; Fahrprofil</h2>
+      <div class="grid-2">
+        <label>Kia PV5 Batterie
+          <select id="variante">
+            <option value="71" selected>71,2 kWh (67 kWh netto · 163 PS)</option>
+            <option value="51">51,5 kWh (48,5 kWh netto · 122 PS)</option>
+          </select>
+        </label>
+        <label>Autobahn-Tempo: <strong id="speedVal">120 km/h</strong>
+          <input type="range" id="speed" min="90" max="135" step="5" value="120">
+          <span class="hint">Vmax Kia PV5: 135 km/h · Land Ø 70 km/h · Stadt Ø 32 km/h</span>
+        </label>
+      </div>
+
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="ac"> Klimaanlage (+1,0 kW)</label>
+        <label class="check"><input type="checkbox" id="heizung"> Heizung / Winter (+2,5 kW)</label>
+        <label class="check"><input type="checkbox" id="sitzheizung"> Sitzheizung (+0,15 kW)</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. Kosten &amp; Haltung (Kia PV5)</h2>
+      <div class="grid-3">
+        <label>Kaufpreis (€)
+          <input type="number" id="kaufpreis" value="42690" min="5000" max="100000" step="100">
+        </label>
+        <label>Haltedauer (Jahre)
+          <input type="number" id="haltedauer" value="15" min="1" max="20" step="1">
+        </label>
+        <label>Fahrleistung (km/Jahr)
+          <input type="number" id="jahresKm" value="15000" min="2000" max="100000" step="1000">
+        </label>
+      </div>
+      <div class="grid-3" style="margin-top:0.75rem;">
+        <label>Strompreis AC (€/kWh)
+          <input type="number" id="preisAc" value="0.35" min="0.05" max="1.50" step="0.01">
+        </label>
+        <label>Strompreis DC (€/kWh)
+          <input type="number" id="preisDc" value="0.55" min="0.10" max="1.50" step="0.01">
+        </label>
+        <label>Steuer + Vers. (€/Jahr)
+          <input type="number" id="pv5FixJahr" value="750" min="0" max="5000" step="50">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>4. Vergleich: Alter Diesel</h2>
+      <div class="grid-2">
+        <label>Verbrauch (l/100 km)
+          <input type="number" id="dieselVerbrauch" value="9" min="3" max="25" step="0.5">
+        </label>
+        <label>Dieselpreis (€/l)
+          <input type="number" id="dieselPreis" value="2.00" min="0.50" max="4.00" step="0.05">
+        </label>
+        <label>Reparatur/Wartung (€/Jahr)
+          <input type="number" id="dieselReparatur" value="2000" min="0" max="15000" step="100">
+        </label>
+        <label>Steuer + Vers. (€/Jahr)
+          <input type="number" id="dieselFixJahr" value="900" min="0" max="5000" step="50">
+        </label>
+      </div>
+      <p class="hint">Annahme alter Diesel: abgeschrieben (0 € Wertverlust). Jahresvergleich nutzt beim PV5 einen realistischen Alltags-Mix (19,5 kWh/100 km, 80 % AC / 20 % DC) statt der Urlaubs-Autobahnstrecke.</p>
+    </section>
+
+    <section class="card results" id="ergebnis">
+      <h2>Ergebnis</h2>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">Realverbrauch (Mix)</span>
+          <strong id="outVerbrauch">–</strong>
+          <small id="outVerbrauchDetail">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Reichweite (100→10 %)</span>
+          <strong id="outReichweite">–</strong>
+        </div>
+        <div class="kpi highlight">
+          <span class="kpi-label">Ladestopps</span>
+          <strong id="outStopps">–</strong>
+          <small id="outLadezeit">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Gesamtzeit (Fahrt + Laden)</span>
+          <strong id="outZeit">–</strong>
+          <small id="outSchnitt">–</small>
+        </div>
+        <div class="kpi highlight">
+          <span class="kpi-label">Reisekosten Kia PV5</span>
+          <strong id="outReisekosten">–</strong>
+          <small id="outStromkosten">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">PV5 Kosten pro km / Std.</span>
+          <strong id="outKmKosten">–</strong>
+          <small id="outStundenKosten">–</small>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Alter Diesel (Fahrt)</span>
+          <strong id="outDieselFahrt">–</strong>
+          <small id="outDieselDetail">–</small>
+        </div>
+        <div class="kpi highlight">
+          <span class="kpi-label">Differenz PV5 vs. Diesel</span>
+          <strong id="outDiffFahrt">–</strong>
+          <small id="outDiffJahr">–</small>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:1rem;" id="outAnnahmen">
+        Annahmen: Start mit 100 % SoC, Laden 10→80 % (Ø ~85 kW DC), Ziel mind. 10 %. Restwert dynamisch nach Haltedauer (z. B. ~7 % nach 15 Jahren) + 0,04 €/km Wartung/Reifen.
+      </p>
+    </section>
+
+    <div class="toggle-wrap">
+      <button type="button" id="mobToggleBtn" class="toggle-btn">Mobilitäts-Kostenrechner: Fahrrad vs. Zug vs. PV5 ▾</button>
+    </div>
+
+    <section class="card hidden" id="mobCard">
+      <h2>5. Mobilitäts-Vergleich (nach Personenanzahl)</h2>
+      <div class="grid-3">
+        <label>Personenanzahl
+          <input type="number" id="personen" value="3" min="1" max="7" step="1">
+        </label>
+        <label>Zugpreis (€/100 km/Pers.)
+          <input type="number" id="zugPreis100" value="12" min="1" max="60" step="1">
+        </label>
+        <label>PV5-Berechnung
+          <select id="pv5Modus">
+            <option value="voll" selected>Vollkosten (inkl. Kaufpreis)</option>
+            <option value="grenz">Grenzkosten (nur Strom+Wart.)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="grid-4" style="margin-top:0.75rem;">
+        <label>Rad-Kaufpreis (€)
+          <input type="number" id="radPreis" value="4000" min="100" max="20000" step="100">
+        </label>
+        <label>Rad-Haltung (J.)
+          <input type="number" id="radJahre" value="20" min="1" max="40" step="1">
+        </label>
+        <label>Rad-Wartung (€/J.)
+          <input type="number" id="radWartung" value="150" min="0" max="2000" step="10">
+        </label>
+        <label>Rad-km / Jahr
+          <input type="number" id="radKmJahr" value="6000" min="200" max="30000" step="500">
+        </label>
+      </div>
+
+      <p id="mobSieger" class="winner-banner">–</p>
+
+      <div class="kpi-grid" style="margin-top:0.75rem;">
+        <div class="kpi" id="kpiRad">
+          <span class="kpi-label">Fahrrad</span>
+          <strong id="outMobRad">–</strong>
+          <small id="outMobRadDetail">–</small>
+        </div>
+        <div class="kpi" id="kpiZug">
+          <span class="kpi-label">Zug (Bahn)</span>
+          <strong id="outMobZug">–</strong>
+          <small id="outMobZugDetail">–</small>
+        </div>
+        <div class="kpi" id="kpiPv5">
+          <span class="kpi-label">Kia PV5</span>
+          <strong id="outMobPv5">–</strong>
+          <small id="outMobPv5Detail">–</small>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:0.75rem;">
+        Fahrrad: Kosten/km = (Kaufpreis / Haltedauer + Wartung) / Jahres-km × Personen (Ø 20 km/h). Zug: Preis/100 km × Personen (Standard 12 € ≈ Sparpreis/BC25).
+      </p>
+    </section>
+
+    <footer>
+      <small>Datenquellen: Kia Deutschland Preisliste 2026, EV-Database, ADAC-Test Kia PV5 · Routing: OpenStreetMap / OSRM</small>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
