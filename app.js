@@ -387,35 +387,56 @@ $("addrAddBtn").addEventListener("click", () => {
   saveAddresses();
   renderAddresses();
 });
+function showAddrHint(msg) {
+  const hint = $("addrSavedHint");
+  if (!hint) return;
+  hint.textContent = msg;
+  setTimeout(() => { if (hint.textContent === msg) hint.textContent = ""; }, 3000);
+}
+
 $("addrExportBtn").addEventListener("click", async () => {
   const code = JSON.stringify(addresses);
+  const box = $("addrIoBox");
+  const ta = $("addrCodeInput");
+  box.classList.remove("hidden");
+  ta.value = code;
+  ta.focus();
+  ta.select();
   try {
     await navigator.clipboard.writeText(code);
-    const hint = $("addrSavedHint");
-    if (hint) {
-      hint.textContent = "Export-Code kopiert ✓";
-      setTimeout(() => { hint.textContent = ""; }, 2500);
-    }
+    showAddrHint("Export-Code kopiert ✓");
   } catch {
-    prompt("Adress-Code kopieren:", code);
+    showAddrHint("Code unten markiert – einfach kopieren");
   }
 });
 $("addrImportBtn").addEventListener("click", () => {
-  const raw = prompt("Adress-Code (JSON) hier einfügen:");
-  if (!raw) return;
+  const box = $("addrIoBox");
+  const ta = $("addrCodeInput");
+  box.classList.remove("hidden");
+  ta.value = "";
+  ta.focus();
+});
+$("addrIoCloseBtn").addEventListener("click", () => {
+  $("addrIoBox").classList.add("hidden");
+});
+$("addrApplyBtn").addEventListener("click", () => {
+  const raw = $("addrCodeInput").value.trim();
+  if (!raw) { showAddrHint("Bitte Code einfügen"); return; }
   try {
-    const parsed = JSON.parse(raw.trim());
-    if (!Array.isArray(parsed) || !parsed.length) throw new Error("Ungültige Liste");
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.length) throw new Error();
     const cleaned = parsed
       .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
       .map((x) => ({ label: x.label.trim() || "Ort", address: x.address.trim() }));
-    if (!cleaned.length) throw new Error("Keine gültigen Einträge");
+    if (!cleaned.length) throw new Error();
     addresses = cleaned;
     saveAddresses();
     renderAddresses();
     if (addresses[0]?.address) $("start").value = addresses[0].address;
+    $("addrIoBox").classList.add("hidden");
+    showAddrHint(`${cleaned.length} Orte lokal importiert ✓`);
   } catch {
-    alert("Import fehlgeschlagen: Bitte gültigen Adress-Code einfügen.");
+    showAddrHint("Ungültiger Code – bitte komplettes [...] einfügen");
   }
 });
 $("addrResetBtn").addEventListener("click", () => {
