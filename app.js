@@ -164,9 +164,16 @@ function calculate() {
   const rawL = Math.max(0, num("pctLand", 0));
   const rawS = Math.max(0, num("pctStadt", 0));
   const sum = rawA + rawL + rawS || 100;
-  const kmA = distKm * (rawA / sum);
-  const kmL = distKm * (rawL / sum);
-  const kmS = distKm * (rawS / sum);
+  const shareA = rawA / sum;
+  const shareL = rawL / sum;
+  const shareS = rawS / sum;
+  const kmA = distKm * shareA;
+  const kmL = distKm * shareL;
+  const kmS = distKm * shareS;
+
+  $("barA").style.width = `${(shareA * 100).toFixed(1)}%`;
+  $("barL").style.width = `${(shareL * 100).toFixed(1)}%`;
+  $("barS").style.width = `${(shareS * 100).toFixed(1)}%`;
 
   // Realistische Fahrzeit
   const vA = speed * 0.92;
@@ -462,6 +469,12 @@ function calculate() {
 
   recs.sort((a, b) => b.saveM - a.saveM);
   $("outEmpfehlungen").innerHTML = recs.slice(0, 4).map((r) => `<li>${r.text}</li>`).join("");
+
+  // Sticky Live-Zusammenfassung oben
+  $("barRoute").textContent = `${Math.round(distKm)} km · ${formatDuration(totalHours)}`;
+  $("barStops").textContent = stops === 0 ? "0 Stopps" : `${stops} ${stops === 1 ? "Stopp" : "Stopps"}`;
+  $("barCost").textContent = `PV5 ${reisekostenGesamt.toFixed(0)} €`;
+  $("barBudget").textContent = `Budget ${Math.round(gesamtMobMonat)}/${Math.round(sollMonat)} €/M.`;
 }
 
 // Kostenloses Geocoding (Nominatim) + Routing (OSRM)
@@ -690,12 +703,6 @@ $("haltedauer").addEventListener("input", () => {
   calculate();
 });
 $("routeBtn").addEventListener("click", fetchRoute);
-$("mobToggleBtn").addEventListener("click", () => {
-  const hidden = $("mobCard").classList.toggle("hidden");
-  $("mobToggleBtn").textContent = hidden
-    ? "Mobilitäts-Kostenrechner & Aufschlüsselung: Fahrrad · Zug · PV5 · Diesel ▾"
-    : "Mobilitäts-Kostenrechner ausblenden ▴";
-});
 
 [
   "distanz", "pctAutobahn", "pctLand", "pctStadt",
