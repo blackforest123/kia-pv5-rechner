@@ -39,6 +39,7 @@ function defaultResidualPct(years) {
 const PROFILE_FIELDS = [
   "eAutoName", "variante", "speed", "kaufpreis", "haltedauer", "restwertPct", "jahresKm",
   "preisAc", "preisDc", "pv5Vers", "pv5Steuer", "pv5Wartung", "pv5Reifen", "pv5Thg",
+  "dieselKaufpreis", "dieselHaltedauer", "dieselRestwertPct",
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
@@ -285,7 +286,12 @@ function calculate() {
   const pv5AlltagStromJahr = (jahresKm / 100) * 19.0 * pv5AlltagStromPreis * 1.08;
   const pv5JahrGesamt = pv5AlltagStromJahr + pv5OhneStromJahr;
 
-  // Alter Diesel editierbare Kostenarten
+  // Alter Diesel editierbare Kostenarten (inkl. Anschaffung/Marktwert & Haltedauer)
+  const dieselKaufpreis = Math.max(0, num("dieselKaufpreis", 5000));
+  const dieselHaltedauer = Math.max(1, num("dieselHaltedauer", 5));
+  const dieselRestwertPct = Math.min(90, Math.max(0, num("dieselRestwertPct", 10)));
+  const dieselWertverlustJahr = (dieselKaufpreis * (1 - dieselRestwertPct / 100)) / dieselHaltedauer;
+
   const dieselL = Math.max(0, num("dieselVerbrauch", 9));
   const dieselPreis = Math.max(0, num("dieselPreis", 2.0));
   const dieselRep = Math.max(0, num("dieselReparatur", 2000));
@@ -294,7 +300,7 @@ function calculate() {
   const dieselSteuer = Math.max(0, num("dieselSteuer", 380));
 
   const dieselSpritProKm = (dieselL / 100) * dieselPreis;
-  const dieselFixJahr = dieselRep + dieselReifen + dieselVers + dieselSteuer;
+  const dieselFixJahr = dieselWertverlustJahr + dieselRep + dieselReifen + dieselVers + dieselSteuer;
   const dieselProKm = dieselSpritProKm + dieselFixJahr / jahresKm;
   const dieselFahrt = dieselProKm * distKm;
   const dieselSpritFahrt = dieselSpritProKm * distKm;
