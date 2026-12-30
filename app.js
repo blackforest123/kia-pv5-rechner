@@ -42,7 +42,9 @@ const PROFILE_FIELDS = [
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
-  "autoAktiv", "einkommenMonat", "mobSchrankePct", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr"
+  "autoAktiv", "einkommenMonat", "mobSchrankePct", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
+  "profRadTagKm", "profRadTage", "profSonstKm", "profUmlandMonat", "profUmlandKm",
+  "profUrlaubJahr", "profUrlaubKm", "profAutoSync"
 ];
 const PROFILE_STORAGE_KEY = "kia_pv5_profile_v1";
 const ADDR_STORAGE_KEY = "kia_pv5_addresses_v1";
@@ -63,6 +65,7 @@ function loadAddresses() {
 }
 
 let addresses = loadAddresses();
+let isRoundTrip = false;
 
 function saveAddresses() {
   try {
@@ -71,16 +74,28 @@ function saveAddresses() {
   } catch {}
 }
 
+function readField(id) {
+  const el = $(id);
+  return el.type === "checkbox" ? el.checked : el.value;
+}
+
+function writeField(id, val) {
+  const el = $(id);
+  if (!el) return;
+  if (el.type === "checkbox") el.checked = Boolean(val);
+  else el.value = val;
+}
+
 function getProfileObject() {
   const fields = {};
-  PROFILE_FIELDS.forEach((id) => { fields[id] = $(id).value; });
+  PROFILE_FIELDS.forEach((id) => { fields[id] = readField(id); });
   return { version: 1, fields, addresses };
 }
 
 function saveProfileLocal() {
   try {
     const fields = {};
-    PROFILE_FIELDS.forEach((id) => { fields[id] = $(id).value; });
+    PROFILE_FIELDS.forEach((id) => { fields[id] = readField(id); });
     localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(fields));
   } catch {}
 }
@@ -90,7 +105,7 @@ function loadProfileLocal() {
     const saved = JSON.parse(localStorage.getItem(PROFILE_STORAGE_KEY));
     if (saved && typeof saved === "object") {
       PROFILE_FIELDS.forEach((id) => {
-        if (saved[id] !== undefined && $(id)) $(id).value = saved[id];
+        if (saved[id] !== undefined) writeField(id, saved[id]);
       });
     }
   } catch {}
@@ -100,7 +115,6 @@ function applyProfileImport(raw) {
   const parsed = JSON.parse(raw.trim());
   let importedParts = [];
 
-  // Reines Adress-Array [...]
   if (Array.isArray(parsed)) {
     const cleaned = parsed
       .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
@@ -113,19 +127,18 @@ function applyProfileImport(raw) {
     return `${cleaned.length} Orte importiert ✓`;
   }
 
-  // Komplett-Profil { fields: {...}, addresses?: [...] } oder flaches Feld-Objekt
   if (parsed && typeof parsed === "object") {
     const fieldSource = parsed.fields && typeof parsed.fields === "object" ? parsed.fields : parsed;
     let fieldCount = 0;
     PROFILE_FIELDS.forEach((id) => {
       if (fieldSource[id] !== undefined && $(id)) {
-        $(id).value = fieldSource[id];
+        writeField(id, fieldSource[id]);
         fieldCount++;
       }
     });
     if (fieldCount > 0) {
       saveProfileLocal();
-      importedParts.push(`${fieldCount} Fahrzeug-/Kostenwerte`);
+      importedParts.push(`${fieldCount} Profilwerte`);
     }
     if (Array.isArray(parsed.addresses) && parsed.addresses.length) {
       const cleaned = parsed.addresses
@@ -153,9 +166,35 @@ function showHint(elId, msg) {
   setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 3500);
 }
 
+function computeUsageProfile(forceApply = false) {
+  const radTag = Math.max(0, num("profRadTagKm", 10));
+  const radTage = Math.max(0, num("profRadTage", 220));
+  const sonstKm = Math.max(0, num("profSonstKm", 1500));
+  const umlandM = Math.max(0, num("profUmlandMonat", 2));
+  const umlandKm = Math.max(0, num("profUmlandKm", 100));
+  const urlaubJ = Math.max(0, num("profUrlaubJahr", 2));
+  const urlaubKm = Math.max(0, num("profUrlaubKm", 400));
+
+  const umlandJahrKm = Math.round(umlandM * 12 * umlandKm * 2);
+  const urlaubJahrKm = Math.round(urlaubJ * urlaubKm * 2);
+  const pkwJahrKm = Math.max(1000, umlandJahrKm + urlaubJahrKm + sonstKm);
+  const radJahrKm = Math.max(200, Math.round(radTag * radTage));
+
+  $("outProfSummary").textContent =
+    `Profil-Summe: PKW ${pkwJahrKm.toLocaleString("de-DE")} km/J. (Umland ${umlandJahrKm.toLocaleString("de-DE")} + Urlaub ${urlaubJahrKm.toLocaleString("de-DE")} + Sonst. ${sonstKm.toLocaleString("de-DE")}) · Fahrrad ${radJahrKm.toLocaleString("de-DE")} km/J.`;
+
+  if (forceApply || $("profAutoSync").checked) {
+    $("jahresKm").value = pkwJahrKm;
+    $("radKmJahr").value = radJahrKm;
+  }
+}
+
 function calculate() {
+  computeUsageProfile(false);
+
   const model = MODELS[$("variante").value];
-  const distKm = Math.max(1, num("distanz", 100));
+  const singleDistKm = Math.max(1, num("distanz", 100));
+  const distKm = isRoundTrip ? singleDistKm * 2 : singleDistKm;
   const speed = num("speed", 120);
   $("speedVal").textContent = `${speed} km/h`;
 
@@ -474,7 +513,8 @@ function calculate() {
   $("outEmpfehlungen").innerHTML = recs.slice(0, 4).map((r) => `<li>${r.text}</li>`).join("");
 
   // Sticky Live-Zusammenfassung oben
-  $("barRoute").textContent = `${Math.round(distKm)} km · ${formatDuration(totalHours)}`;
+  const rtTag = isRoundTrip ? " (Hin+Rück)" : "";
+  $("barRoute").textContent = `${Math.round(distKm)} km${rtTag} · ${formatDuration(totalHours)}`;
   $("barStops").textContent = stops === 0 ? "0 Stopps" : `${stops} ${stops === 1 ? "Stopp" : "Stopps"}`;
   $("barCost").textContent = `PV5 ${reisekostenGesamt.toFixed(0)} €`;
   $("barBudget").textContent = `Budget ${Math.round(gesamtMobMonat)}/${Math.round(sollMonat)} €/M.`;
@@ -706,6 +746,23 @@ $("haltedauer").addEventListener("input", () => {
   calculate();
 });
 $("routeBtn").addEventListener("click", fetchRoute);
+$("roundTripBtn").addEventListener("click", () => {
+  isRoundTrip = !isRoundTrip;
+  const btn = $("roundTripBtn");
+  btn.classList.toggle("active", isRoundTrip);
+  btn.setAttribute("aria-pressed", String(isRoundTrip));
+  btn.textContent = isRoundTrip ? "Hin & Zurück (2×)" : "Einfach (1×)";
+  calculate();
+});
+$("profApplyBtn").addEventListener("click", () => {
+  computeUsageProfile(true);
+  saveProfileLocal();
+  calculate();
+});
+$("profAutoSync").addEventListener("change", () => {
+  saveProfileLocal();
+  calculate();
+});
 
 [
   "distanz", "pctAutobahn", "pctLand", "pctStadt",

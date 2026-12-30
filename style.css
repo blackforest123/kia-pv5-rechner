@@ -173,6 +173,12 @@ button:disabled { opacity: 0.55; cursor: wait; }
   font-size: 0.82rem;
   font-weight: 500;
 }
+.btn-secondary.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
 
 .inline-km {
   flex-direction: row;

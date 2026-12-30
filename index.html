@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kia PV5 – Reichweiten- &amp; Mobilitätsrechner</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -80,7 +80,8 @@
 
       <div class="route-row">
         <button type="button" id="routeBtn">Route berechnen (OSM)</button>
-        <label class="inline-km">Distanz (km):
+        <button type="button" id="roundTripBtn" class="btn-secondary" aria-pressed="false">Einfach (1×)</button>
+        <label class="inline-km">Distanz einfach (km):
           <input type="number" id="distanz" value="775" min="1" max="5000" step="1">
         </label>
       </div>
@@ -372,10 +373,46 @@
       </div>
     </details>
 
+    <details class="card" id="usageDetails">
+      <summary class="card-summary">Mobilitätsprofil (Jahres-km aus Alltag, Umland &amp; Urlaub)</summary>
+      <div class="details-body">
+        <div class="grid-3">
+          <label>Rad täglich (km/Tag)
+            <input type="number" id="profRadTagKm" value="10" min="0" max="100" step="1">
+          </label>
+          <label>Rad-Tage / Jahr
+            <input type="number" id="profRadTage" value="220" min="0" max="365" step="10">
+          </label>
+          <label>Sonst. PKW (km/J.)
+            <input type="number" id="profSonstKm" value="1500" min="0" max="50000" step="250">
+          </label>
+        </div>
+        <div class="grid-4" style="margin-top:0.75rem;">
+          <label>Umland-Fahrten / M.
+            <input type="number" id="profUmlandMonat" value="2" min="0" max="30" step="1">
+          </label>
+          <label>Umland einfach (km)
+            <input type="number" id="profUmlandKm" value="100" min="0" max="1000" step="10">
+          </label>
+          <label>Urlaube / Jahr
+            <input type="number" id="profUrlaubJahr" value="2" min="0" max="20" step="1">
+          </label>
+          <label>Urlaub Anreise (km)
+            <input type="number" id="profUrlaubKm" value="400" min="0" max="3000" step="25">
+          </label>
+        </div>
+        <div class="route-row" style="margin-top:0.75rem;">
+          <label class="check"><input type="checkbox" id="profAutoSync"> Jahres-km (PKW &amp; Rad) automatisch aus Profil nutzen</label>
+          <button type="button" id="profApplyBtn" class="btn-secondary">Jetzt übernehmen</button>
+        </div>
+        <p id="outProfSummary" class="hint" style="margin-top:0.5rem;">–</p>
+      </div>
+    </details>
+
     <footer>
       <small>Datenquellen: Kia DE 2026, EV-Database, ADAC-Test Kia PV5, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
