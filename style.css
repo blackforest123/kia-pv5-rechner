@@ -195,5 +195,5 @@ button:disabled { opacity: 0.55; cursor: wait; }
   margin-bottom: 0.4rem;
 }
 .addr-row input { padding: 0.35rem 0.5rem; font-size: 0.84rem; }
-.addr-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.addr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 footer { text-align: center; color: var(--muted); margin-top: 1rem; }

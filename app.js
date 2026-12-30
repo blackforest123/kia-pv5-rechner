@@ -387,6 +387,37 @@ $("addrAddBtn").addEventListener("click", () => {
   saveAddresses();
   renderAddresses();
 });
+$("addrExportBtn").addEventListener("click", async () => {
+  const code = JSON.stringify(addresses);
+  try {
+    await navigator.clipboard.writeText(code);
+    const hint = $("addrSavedHint");
+    if (hint) {
+      hint.textContent = "Export-Code kopiert ✓";
+      setTimeout(() => { hint.textContent = ""; }, 2500);
+    }
+  } catch {
+    prompt("Adress-Code kopieren:", code);
+  }
+});
+$("addrImportBtn").addEventListener("click", () => {
+  const raw = prompt("Adress-Code (JSON) hier einfügen:");
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw.trim());
+    if (!Array.isArray(parsed) || !parsed.length) throw new Error("Ungültige Liste");
+    const cleaned = parsed
+      .filter((x) => x && typeof x.label === "string" && typeof x.address === "string")
+      .map((x) => ({ label: x.label.trim() || "Ort", address: x.address.trim() }));
+    if (!cleaned.length) throw new Error("Keine gültigen Einträge");
+    addresses = cleaned;
+    saveAddresses();
+    renderAddresses();
+    if (addresses[0]?.address) $("start").value = addresses[0].address;
+  } catch {
+    alert("Import fehlgeschlagen: Bitte gültigen Adress-Code einfügen.");
+  }
+});
 $("addrResetBtn").addEventListener("click", () => {
   addresses = DEFAULT_ADDRESSES.map((a) => ({ ...a }));
   saveAddresses();
