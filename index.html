@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kia PV5 – Reichweiten- &amp; Mobilitätsrechner</title>
-  <link rel="stylesheet" href="style.css?v=8">
+  <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -23,13 +23,13 @@
     <header>
       <div class="section-head">
         <div>
-          <h1>Kia PV5 Rechner</h1>
-          <p class="subtitle">Reichweite, Ladestopps, Mobilitätsbudget &amp; CO₂e</p>
+          <h1>Mobilitätskosten-Rechner</h1>
+          <p class="subtitle">Vergleich: E-Auto · Diesel · Fahrrad · Zug · Budget &amp; CO₂e</p>
         </div>
         <button type="button" id="profileToggleBtn" class="btn-secondary">Profil Import / Export</button>
       </div>
       <div id="profileBox" class="addr-editor hidden" style="margin-top:0.75rem;margin-bottom:0;">
-        <p class="hint" style="margin:0 0 0.5rem;">Importiert/exportiert dein komplettes Profil (Kia PV5, Diesel, Fahrrad, Zug &amp; Adressen) – alles bleibt lokal im Browser.</p>
+        <p class="hint" style="margin:0 0 0.5rem;">Importiert/exportiert dein komplettes Mobilitätsprofil (E-Auto, Diesel, Fahrrad, Zug, Budget &amp; Adressen) – alles bleibt lokal im Browser.</p>
         <textarea id="profileCodeInput" class="code-ta" rows="4" placeholder="Profil-Code (JSON) hier einfügen…"></textarea>
         <div class="addr-actions">
           <button type="button" id="profileApplyBtn">Import übernehmen</button>
@@ -106,8 +106,11 @@
     </section>
 
     <section class="card">
-      <h2>2. Kia PV5 &amp; Fahrprofil</h2>
-      <div class="grid-2">
+      <h2>2. E-Auto &amp; Fahrprofil</h2>
+      <div class="grid-3">
+        <label>E-Auto Bezeichnung
+          <input type="text" id="eAutoName" value="E-Auto" placeholder="z. B. Kia PV5">
+        </label>
         <label>Batterievariante
           <select id="variante">
             <option value="71" selected>71,2 kWh (67 kWh netto · 163 PS)</option>
@@ -150,12 +153,12 @@
           <small id="outSchnitt">–</small>
         </div>
         <div class="kpi highlight">
-          <span class="kpi-label">Reisekosten Kia PV5</span>
+          <span class="kpi-label" id="lblEvReisekosten">Reisekosten E-Auto</span>
           <strong id="outReisekosten" class="num">–</strong>
           <small id="outStromkosten">–</small>
         </div>
         <div class="kpi">
-          <span class="kpi-label">PV5 Kosten pro km / Std.</span>
+          <span class="kpi-label" id="lblEvKmKosten">E-Auto Kosten pro km / Std.</span>
           <strong id="outKmKosten" class="num">–</strong>
           <small id="outStundenKosten">–</small>
         </div>
@@ -165,7 +168,7 @@
           <small id="outDieselDetail">–</small>
         </div>
         <div class="kpi highlight">
-          <span class="kpi-label">Differenz PV5 vs. Diesel</span>
+          <span class="kpi-label" id="lblEvDiff">Differenz E-Auto vs. Diesel</span>
           <strong id="outDiffFahrt" class="num">–</strong>
           <small id="outDiffJahr">–</small>
         </div>
@@ -209,7 +212,7 @@
           </label>
           <label>Aktives Auto
             <select id="autoAktiv">
-              <option value="pv5" selected>Kia PV5</option>
+              <option value="pv5" selected>E-Auto</option>
               <option value="diesel">Alter Diesel</option>
             </select>
           </label>
@@ -235,7 +238,7 @@
     </section>
 
     <details class="card" id="mobDetails" open>
-      <summary class="card-summary">Mobilitäts-Vergleich: Fahrrad · Zug · PV5 · Diesel</summary>
+      <summary class="card-summary">Mobilitäts-Vergleich: Fahrrad · Zug · E-Auto · Diesel</summary>
       <div class="details-body">
         <div class="grid-3">
           <label>Personenanzahl
@@ -244,7 +247,7 @@
           <label>Zugpreis (€/100 km/P.)
             <input type="number" id="zugPreis100" value="12" min="1" max="60" step="1">
           </label>
-          <label>PV5-Vergleichsbasis
+          <label>E-Auto-Vergleichsbasis
             <select id="pv5Modus">
               <option value="voll" selected>Vollkosten (inkl. Kaufpreis)</option>
               <option value="grenz">Grenzkosten (Strom+Wart.)</option>
@@ -302,7 +305,7 @@
     </details>
 
     <details class="card">
-      <summary class="card-summary">Kosten-Details bearbeiten: Kia PV5</summary>
+      <summary class="card-summary" id="lblEvCostSummary">Kosten-Details bearbeiten: E-Auto</summary>
       <div class="details-body">
         <div class="grid-4">
           <label>Kaufpreis (€)
@@ -369,7 +372,7 @@
             <input type="number" id="dieselSteuer" value="380" min="0" max="2000" step="10">
           </label>
         </div>
-        <p class="hint">Annahme: abgeschrieben (0 € Wertverlust). Jahresvergleich nutzt beim PV5 den Alltags-Mix (19 kWh/100 km, 80 % AC / 20 % DC).</p>
+        <p class="hint">Annahme: abgeschrieben (0 € Wertverlust). Jahresvergleich nutzt beim E-Auto den Alltags-Mix (19 kWh/100 km, 80 % AC / 20 % DC).</p>
       </div>
     </details>
 
@@ -410,9 +413,9 @@
     </details>
 
     <footer>
-      <small>Datenquellen: Kia DE 2026, EV-Database, ADAC-Test Kia PV5, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
+      <small>Mobilitätskosten-Rechner · Fahrzeug-Basiswerte: EV-Database, ADAC, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
