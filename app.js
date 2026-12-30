@@ -42,7 +42,7 @@ const PROFILE_FIELDS = [
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
-  "autoAktiv", "sollMonat", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr"
+  "autoAktiv", "einkommenMonat", "mobSchrankePct", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr"
 ];
 const PROFILE_STORAGE_KEY = "kia_pv5_profile_v1";
 const ADDR_STORAGE_KEY = "kia_pv5_addresses_v1";
@@ -371,9 +371,11 @@ function calculate() {
     </tr>
   `).join("");
 
-  // 6. Gesamt-Mobilitätsbudget, Sollwert, Empfehlungen & CO2e-Bilanz
+  // 6. Gesamt-Mobilitätsbudget, Einkommen/Schranke, Empfehlungen & CO2e-Bilanz
   const autoAktiv = $("autoAktiv").value;
-  const sollMonat = Math.max(1, num("sollMonat", 600));
+  const einkommenMonat = Math.max(100, num("einkommenMonat", 3500));
+  const mobSchrankePct = Math.max(1, num("mobSchrankePct", 10));
+  const sollMonat = einkommenMonat * (mobSchrankePct / 100);
   const zugJahrBudget = Math.max(0, num("zugJahrBudget", 600));
   const co2Budget = Math.max(100, num("co2Budget", 2000));
   const stromCo2 = Math.max(0, num("stromCo2", 360)); // g CO2e / kWh
@@ -384,6 +386,7 @@ function calculate() {
   const gesamtMobJahr = autoJahr + radJahr + zugJahrBudget;
   const gesamtMobMonat = gesamtMobJahr / 12;
   const sollDiffMonat = sollMonat - gesamtMobMonat;
+  const istEkPct = (gesamtMobMonat / einkommenMonat) * 100;
 
   $("outGesamtMonat").textContent = `${Math.round(gesamtMobMonat).toLocaleString("de-DE")} €/Monat`;
   $("outGesamtJahr").textContent = `${Math.round(gesamtMobJahr).toLocaleString("de-DE")} €/Jahr (${autoName} ${Math.round(autoJahr)} € · Rad ${Math.round(radJahr)} € · Zug ${Math.round(zugJahrBudget)} €)`;
@@ -394,7 +397,7 @@ function calculate() {
   $("outSollDiff").textContent = sollDiffMonat >= 0
     ? `Im Soll (−${Math.round(sollDiffMonat)} €/M. Puffer)`
     : `Über Soll (+${Math.round(Math.abs(sollDiffMonat))} €/M.)`;
-  $("outSollSplit").textContent = `Sollwert: ${Math.round(sollMonat)} €/M. (${Math.round((gesamtMobMonat / sollMonat) * 100)} % ausgeschöpft)`;
+  $("outSollSplit").textContent = `${istEkPct.toFixed(1)} % vom EK · Schranke: max. ${mobSchrankePct} % (${Math.round(sollMonat)} €/M.)`;
 
   // CO2e-Bilanz (kg CO2e/Jahr, Well-to-Wheel + anteilige Fahrzeug-Herstellung beim PV5)
   const pv5StromKwhJahr = (jahresKm / 100) * 19.0 * 1.08;

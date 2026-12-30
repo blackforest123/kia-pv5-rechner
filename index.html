@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kia PV5 – Reichweiten- &amp; Mobilitätsrechner</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -198,32 +198,36 @@
       </div>
 
       <details class="sub-details">
-        <summary>Budget- &amp; CO₂e-Parameter anpassen</summary>
-        <div class="grid-4" style="margin-top:0.75rem;">
+        <summary>Einkommen, Schranke &amp; CO₂e-Parameter anpassen</summary>
+        <div class="grid-3" style="margin-top:0.75rem;">
+          <label>Netto-Einkommen (€/M.)
+            <input type="number" id="einkommenMonat" value="3500" min="500" max="50000" step="100">
+          </label>
+          <label>Max. Mobilität (% EK)
+            <input type="number" id="mobSchrankePct" value="10" min="1" max="50" step="1">
+          </label>
           <label>Aktives Auto
             <select id="autoAktiv">
               <option value="pv5" selected>Kia PV5</option>
               <option value="diesel">Alter Diesel</option>
             </select>
           </label>
-          <label>Sollwert (€/Monat)
-            <input type="number" id="sollMonat" value="600" min="50" max="3000" step="25">
-          </label>
+        </div>
+        <div class="grid-3" style="margin-top:0.75rem;">
           <label>Zug/ÖPNV (€/Jahr)
             <input type="number" id="zugJahrBudget" value="600" min="0" max="10000" step="50">
           </label>
           <label>CO₂e-Budget (kg/J.)
             <input type="number" id="co2Budget" value="2000" min="200" max="15000" step="100">
           </label>
-        </div>
-        <div class="grid-2" style="margin-top:0.75rem;">
           <label>Strommix CO₂e (g/kWh)
             <input type="number" id="stromCo2" value="360" min="0" max="800" step="20">
-            <span class="hint">DE-Mix ~360 g · Ökostrom/PV ~40–60 g</span>
           </label>
+        </div>
+        <div class="grid-2" style="margin-top:0.75rem;">
           <label>Zug/ÖPNV-km (km/Jahr)
             <input type="number" id="zugKmJahr" value="2500" min="0" max="50000" step="500">
-            <span class="hint">Für CO₂e-Bilanz (ca. 40 g CO₂e/Pkm)</span>
+            <span class="hint">CO₂e-Bilanz: Zug ~40 g/Pkm · Strom DE-Mix ~360 g · PV/Öko ~50 g/kWh</span>
           </label>
         </div>
       </details>
@@ -372,6 +376,6 @@
       <small>Datenquellen: Kia DE 2026, EV-Database, ADAC-Test Kia PV5, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
