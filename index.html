@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -206,26 +206,27 @@
       </div>
 
       <div class="kpi-grid" style="margin-top:0.7rem;">
-        <div class="kpi">
-          <span class="kpi-label">Laufend (o. Energie)</span>
-          <strong id="outLaufendJahr" class="num">–</strong>
-          <small id="outLaufendMonat">–</small>
+        <div class="kpi highlight">
+          <span class="kpi-label">Standkosten / Monat (inkl. ETF)</span>
+          <strong id="outStandMonat" class="num">–</strong>
+          <small id="outStandDetail">–</small>
         </div>
         <div class="kpi">
-          <span class="kpi-label">Energiekosten</span>
-          <strong id="outEnergieJahr" class="num">–</strong>
-          <small id="outEnergieMonat">–</small>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Abschreibung (0 %)</span>
-          <strong id="outAbschrJahr" class="num">–</strong>
-          <small id="outAbschrMonat">–</small>
+          <span class="kpi-label">Variable Kosten / Monat</span>
+          <strong id="outVarMonat" class="num">–</strong>
+          <small id="outVarDetail">–</small>
         </div>
         <div class="kpi highlight">
-          <span class="kpi-label">ETF-Sparrate (Ersatz)</span>
+          <span class="kpi-label">Mobilitäts-ETF / Monat</span>
           <strong id="outEtfMonat" class="num">–</strong>
           <small id="outEtfDetail">–</small>
         </div>
+      </div>
+      <p id="outAbschrKlein" class="hint" style="margin-top:0.55rem;">–</p>
+
+      <div class="rec-box">
+        <h3>Geldverwaltung (Konten-Plan für dein Setup)</h3>
+        <ul id="outKontoPlan" class="rec-list"></ul>
       </div>
 
       <div class="rec-box">
@@ -242,17 +243,20 @@
           <label>Max. Mobilität (% EK)
             <input type="number" id="mobSchrankePct" value="10" min="1" max="50" step="1">
           </label>
-          <label>ETF-Rendite (%/J.)
-            <input type="number" id="etfRendite" value="5" min="0" max="15" step="0.5">
+          <label>ETF-Sparrate (€/M.)
+            <input type="number" id="etfPlanMonat" value="180" min="0" max="2000" step="10">
           </label>
+          <label>ETF-Rendite real (%/J.)
+            <input type="number" id="etfRendite" value="3" min="0" max="12" step="0.5">
+          </label>
+        </div>
+        <div class="grid-4" style="margin-top:0.75rem;">
           <label>Aktives Auto
             <select id="autoAktiv">
               <option value="pv5" selected>E-Auto</option>
               <option value="diesel">Alter Diesel</option>
             </select>
           </label>
-        </div>
-        <div class="grid-3" style="margin-top:0.75rem;">
           <label>Zug/ÖPNV (€/Jahr)
             <input type="number" id="zugJahrBudget" value="600" min="0" max="10000" step="50">
           </label>
@@ -266,7 +270,7 @@
         <div class="grid-2" style="margin-top:0.75rem;">
           <label>Zug/ÖPNV-km (km/Jahr)
             <input type="number" id="zugKmJahr" value="2500" min="0" max="50000" step="500">
-            <span class="hint">CO₂e-Bilanz: Zug ~40 g/Pkm · Strom DE-Mix ~360 g · PV/Öko ~50 g/kWh</span>
+            <span class="hint">ETF-Rendite real = nach Inflation &amp; Steuern (~3–3,5 % p.a.). CO₂e: Zug ~40 g/Pkm · Strom DE ~360 g · PV ~50 g/kWh.</span>
           </label>
         </div>
       </details>
@@ -462,6 +466,6 @@
       <small>Mobilitätskosten-Rechner · Fahrzeug-Basiswerte: EV-Database, ADAC, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

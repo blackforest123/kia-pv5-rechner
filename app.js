@@ -43,7 +43,7 @@ const PROFILE_FIELDS = [
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
-  "autoAktiv", "einkommenMonat", "mobSchrankePct", "etfRendite", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
+  "autoAktiv", "einkommenMonat", "mobSchrankePct", "etfPlanMonat", "etfRendite", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
   "profRadTagKm", "profRadTage", "profSonstKm", "profUmlandMonat", "profUmlandKm",
   "profUrlaubJahr", "profUrlaubKm", "profAutoSync"
 ];
@@ -451,8 +451,9 @@ function calculate() {
     : `Über Soll (+${Math.round(Math.abs(sollDiffMonat))} €/M.)`;
   $("outSollSplit").textContent = `${istEkPct.toFixed(1)} % vom EK · Schranke: max. ${mobSchrankePct} % (${Math.round(sollMonat)} €/M.)`;
 
-  // Aufschlüsselung: Laufende Kosten (ohne Energie/Abschreibung), Energie, Abschreibung & ETF-Sparrate
-  const etfRendite = Math.max(0, num("etfRendite", 5));
+  // Aufschlüsselung: Standkosten (inkl. ETF), Variable Verbrauchskosten, Buchh. Abschreibung & Konten-Plan
+  const etfRendite = Math.max(0, num("etfRendite", 3));
+  const etfPlanMonat = Math.max(0, num("etfPlanMonat", 180));
   const monthlySinkingFund = (targetEuro, years, annualRatePct) => {
     const n = Math.max(1, Math.round(years * 12));
     if (targetEuro <= 0) return 0;
@@ -461,13 +462,13 @@ function calculate() {
     return (targetEuro * r) / (Math.pow(1 + r, n) - 1);
   };
 
-  const pv5LaufendJahr = pv5Vers + pv5Steuer + pv5Wartung + pv5Reifen - pv5Thg;
-  const dieselLaufendJahr = dieselRep + dieselReifen + dieselVers + dieselSteuer;
+  const pv5FixOhneAbschrJahr = pv5Vers + pv5Steuer + pv5Wartung + pv5Reifen - pv5Thg;
+  const dieselFixOhneAbschrJahr = dieselRep + dieselReifen + dieselVers + dieselSteuer;
   const dieselEnergieJahr = jahresKm * dieselSpritProKm;
   const radLaufendJahr = (radWartung + radVers) * personen;
   const radAbschrJahr = (radPreis / radJahre) * personen;
 
-  const autoLaufendJahr = autoAktiv === "diesel" ? dieselLaufendJahr : pv5LaufendJahr;
+  const autoFixJahr = autoAktiv === "diesel" ? dieselFixOhneAbschrJahr : pv5FixOhneAbschrJahr;
   const autoEnergieJahr = autoAktiv === "diesel" ? dieselEnergieJahr : pv5AlltagStromJahr;
   const autoAbschrJahr = autoAktiv === "diesel" ? dieselWertverlustJahr : wertverlustJahr;
   const autoZielKapital = autoAktiv === "diesel"
@@ -475,25 +476,35 @@ function calculate() {
     : (kaufpreis - restwertEuro);
   const autoHaltJahre = autoAktiv === "diesel" ? dieselHaltedauer : haltedauer;
 
-  const gesamtLaufendJahr = autoLaufendJahr + radLaufendJahr + zugJahrBudget;
-  const gesamtEnergieJahr = autoEnergieJahr;
+  // Standkosten (Fix + Wartung/Reifen/Versicherung/Steuer) vs. Variable Verbrauchskosten (Strom/Sprit + Zug)
+  const fixRuecklageMonat = (autoFixJahr + radLaufendJahr) / 12;
+  const varVerbrauchMonat = (autoEnergieJahr + zugJahrBudget) / 12;
   const gesamtAbschrJahr = autoAbschrJahr + radAbschrJahr;
 
-  const etfAutoMonat = monthlySinkingFund(autoZielKapital, autoHaltJahre, etfRendite);
-  const etfRadMonat = monthlySinkingFund(radPreis * personen, radJahre, etfRendite);
-  const etfGesamtMonat = etfAutoMonat + etfRadMonat;
-  const abschrOhneZinsMonat = gesamtAbschrJahr / 12;
-  const zinsVorteilMonat = Math.max(0, abschrOhneZinsMonat - etfGesamtMonat);
-  const cashflowMitEtfMonat = (gesamtLaufendJahr + gesamtEnergieJahr) / 12 + etfGesamtMonat;
+  const etfAutoNoetig = monthlySinkingFund(autoZielKapital, autoHaltJahre, etfRendite);
+  const etfRadNoetig = monthlySinkingFund(radPreis * personen, radJahre, etfRendite);
+  const etfNoetigMonat = etfAutoNoetig + etfRadNoetig;
+  const etfDiff = etfPlanMonat - etfNoetigMonat;
 
-  $("outLaufendJahr").textContent = `${Math.round(gesamtLaufendJahr).toLocaleString("de-DE")} €/J.`;
-  $("outLaufendMonat").textContent = `${Math.round(gesamtLaufendJahr / 12)} €/M. (Fix, Wart., Zug)`;
-  $("outEnergieJahr").textContent = `${Math.round(gesamtEnergieJahr).toLocaleString("de-DE")} €/J.`;
-  $("outEnergieMonat").textContent = `${Math.round(gesamtEnergieJahr / 12)} €/M. (${autoAktiv === "diesel" ? "Diesel" : "Strom"})`;
-  $("outAbschrJahr").textContent = `${Math.round(gesamtAbschrJahr).toLocaleString("de-DE")} €/J.`;
-  $("outAbschrMonat").textContent = `${Math.round(abschrOhneZinsMonat)} €/M. (Auto + Rad)`;
-  $("outEtfMonat").textContent = `${Math.round(etfGesamtMonat)} €/Monat`;
-  $("outEtfDetail").textContent = `bei ${etfRendite} % p.a. (−${Math.round(zinsVorteilMonat)} €/M.) · Cashflow: ${Math.round(cashflowMitEtfMonat)} €/M.`;
+  const standMitEtfMonat = fixRuecklageMonat + etfPlanMonat;
+  const cashflowGesamtMonat = standMitEtfMonat + varVerbrauchMonat;
+
+  $("outStandMonat").textContent = `${Math.round(standMitEtfMonat)} €/Monat`;
+  $("outStandDetail").textContent = `Fix/Wart.: ${Math.round(fixRuecklageMonat)} € + ETF: ${Math.round(etfPlanMonat)} € (${Math.round(standMitEtfMonat * 12).toLocaleString("de-DE")} €/J.)`;
+  $("outVarMonat").textContent = `${Math.round(varVerbrauchMonat)} €/Monat`;
+  $("outVarDetail").textContent = `${autoAktiv === "diesel" ? "Diesel" : "Strom"}: ${Math.round(autoEnergieJahr / 12)} € + Zug: ${Math.round(zugJahrBudget / 12)} € (${Math.round(varVerbrauchMonat * 12).toLocaleString("de-DE")} €/J.)`;
+  $("outEtfMonat").textContent = `${Math.round(etfPlanMonat)} € geplant`;
+  $("outEtfDetail").textContent = etfDiff >= 0
+    ? `Nötig: ~${Math.round(etfNoetigMonat)} €/M. bei ${etfRendite} % real (+${Math.round(etfDiff)} € Puffer)`
+    : `Nötig: ~${Math.round(etfNoetigMonat)} €/M. bei ${etfRendite} % real (${Math.round(Math.abs(etfDiff))} € fehlen)`;
+  $("outAbschrKlein").textContent =
+    `Hinweis (nur buchhalterisch): Unverzinste Abschreibung läge bei ${Math.round(gesamtAbschrJahr / 12)} €/M. (${Math.round(gesamtAbschrJahr).toLocaleString("de-DE")} €/J.) · Tatsächlicher Monats-Cashflow (Stand + Variabel): ${Math.round(cashflowGesamtMonat)} €/M.`;
+
+  $("outKontoPlan").innerHTML = [
+    `<li><strong>1. Mobilitäts-ETF (langfristig, Welt-ETF):</strong> <strong>${Math.round(etfPlanMonat)} €/Monat</strong> per Dauerauftrag für Ersatz-Auto &amp; Räder (rechnerisch nötig: ~${Math.round(etfNoetigMonat)} €/M. bei ${etfRendite} % real; 3–4 Jahre vor Neukauf schrittweise in Tagesgeld umschichten).</li>`,
+    `<li><strong>2. Tagesgeld-Rücklage (Fix &amp; Wartung):</strong> <strong>${Math.round(fixRuecklageMonat)} €/Monat</strong> zurücklegen für jährliche Versicherung, Steuer, Inspektion, Reifen &amp; Rad-Wartung – damit Jahresrechnungen nie überraschen.</li>`,
+    `<li><strong>3. Girokonto (laufend/variabel):</strong> ca. <strong>${Math.round(varVerbrauchMonat)} €/Monat</strong> für ${autoAktiv === "diesel" ? "Tanken" : "Laden (AC/DC)"} &amp; Zug/ÖPNV → <strong>Gesamt-Cashflow: ${Math.round(cashflowGesamtMonat)} €/Monat</strong>.</li>`
+  ].join("");
 
   const pv5StromKwhJahr = (jahresKm / 100) * 19.0 * 1.08;
   const pv5Co2Betrieb = (pv5StromKwhJahr * stromCo2) / 1000;
