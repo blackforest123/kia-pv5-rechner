@@ -50,9 +50,9 @@ const PROFILE_STORAGE_KEY = "kia_pv5_profile_v1";
 const ADDR_STORAGE_KEY = "kia_pv5_addresses_v1";
 
 const DEFAULT_ADDRESSES = [
-  { label: "Home", address: "München" },
-  { label: "Arbeiten", address: "Augsburg" },
-  { label: "Wochenende", address: "Garmisch-Partenkirchen" },
+  { label: "Home", address: "Frankfurt am Main" },
+  { label: "Arbeiten", address: "Mainz" },
+  { label: "Wochenende", address: "Köln" },
   { label: "Urlaub", address: "Hamburg" }
 ];
 
@@ -784,7 +784,7 @@ $("profAutoSync").addEventListener("change", () => {
 
 loadProfileLocal();
 renderAddresses();
-if (addresses[0]?.address && addresses[0].address !== "München") {
+if (addresses[0]?.address && addresses[0].address !== "Frankfurt am Main") {
   $("start").value = addresses[0].address;
 }
 calculate();
