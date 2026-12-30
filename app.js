@@ -43,7 +43,7 @@ const PROFILE_FIELDS = [
   "dieselVerbrauch", "dieselPreis", "dieselReparatur", "dieselReifen", "dieselVers", "dieselSteuer",
   "personen", "zugPreis100", "pv5Modus", "radPreis", "radJahre", "radWartung", "radVers",
   "radKmJahr", "radSpeed", "zugSpeed",
-  "autoAktiv", "einkommenMonat", "mobSchrankePct", "etfPlanMonat", "etfRendite", "zugJahrBudget", "co2Budget", "stromCo2", "zugKmJahr",
+  "autoAktiv", "einkommenMonat", "mobSchrankePct", "mobMaxEuro", "etfPlanMonat", "etfRendite", "zugJahrBudget", "co2Budget", "oekoStromPct", "zugKmJahr",
   "profRadTagKm", "profRadTage", "profSonstKm", "profUmlandMonat", "profUmlandKm",
   "profUrlaubJahr", "profUrlaubKm", "profAutoSync"
 ];
@@ -423,14 +423,21 @@ function calculate() {
     </tr>
   `).join("");
 
-  // 6. Gesamt-Mobilitätsbudget, Einkommen/Schranke, Empfehlungen & CO2e-Bilanz
+  // 6. Gesamt-Mobilitätsbudget, Einkommen/Schranke (min % oder Deckel), Empfehlungen & CO2e-Bilanz
   const autoAktiv = $("autoAktiv").value;
   const einkommenMonat = Math.max(100, num("einkommenMonat", 3500));
-  const mobSchrankePct = Math.max(1, num("mobSchrankePct", 10));
-  const sollMonat = einkommenMonat * (mobSchrankePct / 100);
+  const mobSchrankePct = Math.max(1, num("mobSchrankePct", 8));
+  const mobMaxEuro = Math.max(50, num("mobMaxEuro", 500));
+  const sollAusPct = einkommenMonat * (mobSchrankePct / 100);
+  const sollMonat = Math.min(sollAusPct, mobMaxEuro);
+  const sollGrenzeText = sollAusPct <= mobMaxEuro
+    ? `${mobSchrankePct} % EK (${Math.round(sollMonat)} €)`
+    : `Deckel ${Math.round(mobMaxEuro)} €`;
   const zugJahrBudget = Math.max(0, num("zugJahrBudget", 600));
   const co2Budget = Math.max(100, num("co2Budget", 2000));
-  const stromCo2 = Math.max(0, num("stromCo2", 360));
+  const oekoStromPct = Math.min(100, Math.max(0, num("oekoStromPct", 60)));
+  const stromCo2 = Math.round((oekoStromPct / 100) * 50 + (1 - oekoStromPct / 100) * 360);
+  $("oekoMixVal").textContent = `${oekoStromPct} % (${stromCo2} g CO₂e/kWh)`;
   const zugKmJahr = Math.max(0, num("zugKmJahr", 2500));
 
   const autoJahr = autoAktiv === "diesel" ? dieselJahrGesamt : pv5JahrGesamt;
@@ -449,7 +456,7 @@ function calculate() {
   $("outSollDiff").textContent = sollDiffMonat >= 0
     ? `Im Soll (−${Math.round(sollDiffMonat)} €/M. Puffer)`
     : `Über Soll (+${Math.round(Math.abs(sollDiffMonat))} €/M.)`;
-  $("outSollSplit").textContent = `${istEkPct.toFixed(1)} % vom EK · Schranke: max. ${mobSchrankePct} % (${Math.round(sollMonat)} €/M.)`;
+  $("outSollSplit").textContent = `${istEkPct.toFixed(1)} % vom EK · Soll: ${sollGrenzeText}`;
 
   // Aufschlüsselung: Standkosten (inkl. ETF), Variable Verbrauchskosten, Buchh. Abschreibung & Konten-Plan
   const etfRendite = Math.max(0, num("etfRendite", 3));

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -241,21 +241,24 @@
             <input type="number" id="einkommenMonat" value="3500" min="500" max="50000" step="100">
           </label>
           <label>Max. Mobilität (% EK)
-            <input type="number" id="mobSchrankePct" value="10" min="1" max="50" step="1">
+            <input type="number" id="mobSchrankePct" value="8" min="1" max="50" step="1">
           </label>
-          <label>ETF-Sparrate (€/M.)
-            <input type="number" id="etfPlanMonat" value="180" min="0" max="2000" step="10">
+          <label>Max. Deckel (€/M.)
+            <input type="number" id="mobMaxEuro" value="500" min="50" max="5000" step="25">
           </label>
-          <label>ETF-Rendite real (%/J.)
-            <input type="number" id="etfRendite" value="3" min="0" max="12" step="0.5">
-          </label>
-        </div>
-        <div class="grid-4" style="margin-top:0.75rem;">
           <label>Aktives Auto
             <select id="autoAktiv">
               <option value="pv5" selected>E-Auto</option>
               <option value="diesel">Alter Diesel</option>
             </select>
+          </label>
+        </div>
+        <div class="grid-4" style="margin-top:0.75rem;">
+          <label>ETF-Sparrate (€/M.)
+            <input type="number" id="etfPlanMonat" value="180" min="0" max="2000" step="10">
+          </label>
+          <label>ETF-Rendite real (%/J.)
+            <input type="number" id="etfRendite" value="3" min="0" max="12" step="0.5">
           </label>
           <label>Zug/ÖPNV (€/Jahr)
             <input type="number" id="zugJahrBudget" value="600" min="0" max="10000" step="50">
@@ -263,14 +266,15 @@
           <label>CO₂e-Budget (kg/J.)
             <input type="number" id="co2Budget" value="2000" min="200" max="15000" step="100">
           </label>
-          <label>Strommix CO₂e (g/kWh)
-            <input type="number" id="stromCo2" value="360" min="0" max="800" step="20">
-          </label>
         </div>
         <div class="grid-2" style="margin-top:0.75rem;">
+          <label>Ökostrom-Anteil (%): <strong id="oekoMixVal" class="num">60 % (174 g CO₂e/kWh)</strong>
+            <input type="range" id="oekoStromPct" min="0" max="100" step="5" value="60">
+            <span class="hint">Öko/PV ~50 g · DE-Normalstrom ~360 g CO₂e/kWh</span>
+          </label>
           <label>Zug/ÖPNV-km (km/Jahr)
             <input type="number" id="zugKmJahr" value="2500" min="0" max="50000" step="500">
-            <span class="hint">ETF-Rendite real = nach Inflation &amp; Steuern (~3–3,5 % p.a.). CO₂e: Zug ~40 g/Pkm · Strom DE ~360 g · PV ~50 g/kWh.</span>
+            <span class="hint">Sollwert = kleinerer Wert aus % EK und €-Deckel. Zug ~40 g CO₂e/Pkm.</span>
           </label>
         </div>
       </details>
@@ -466,6 +470,6 @@
       <small>Mobilitätskosten-Rechner · Fahrzeug-Basiswerte: EV-Database, ADAC, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
