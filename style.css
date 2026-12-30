@@ -223,4 +223,16 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .cost-table th { font-size: 0.75rem; text-transform: uppercase; color: var(--muted); }
 .cost-table tr.row-winner { background: var(--accent-bg); }
 .cost-table td small { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 400; }
+.status-ok { border-color: #198754; background: rgba(25, 135, 84, 0.08); }
+.status-warn { border-color: #d9534f; background: rgba(217, 83, 79, 0.09); }
+.rec-box {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.rec-box h3 { margin: 0 0 0.45rem; font-size: 0.9rem; }
+.rec-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; }
+.rec-list li { margin-bottom: 0.35rem; }
 footer { text-align: center; color: var(--muted); margin-top: 1rem; }

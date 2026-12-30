@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kia PV5 – Reichweiten- & Fahrtkostenrechner</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <main class="container">
@@ -291,10 +291,64 @@
       </p>
     </section>
 
+    <section class="card" id="budgetCard">
+      <h2>6. Gesamt-Mobilitätsbudget, Empfehlungen &amp; CO₂e-Bilanz</h2>
+      <div class="grid-4">
+        <label>Aktives Auto
+          <select id="autoAktiv">
+            <option value="pv5" selected>Kia PV5</option>
+            <option value="diesel">Alter Diesel</option>
+          </select>
+        </label>
+        <label>Sollwert (€/Monat)
+          <input type="number" id="sollMonat" value="600" min="50" max="3000" step="25">
+        </label>
+        <label>Zug/ÖPNV (€/Jahr)
+          <input type="number" id="zugJahrBudget" value="600" min="0" max="10000" step="50">
+        </label>
+        <label>CO₂e-Budget (kg/Jahr)
+          <input type="number" id="co2Budget" value="2000" min="200" max="15000" step="100">
+        </label>
+      </div>
+      <div class="grid-2" style="margin-top:0.75rem;">
+        <label>Strommix CO₂e (g/kWh)
+          <input type="number" id="stromCo2" value="360" min="0" max="800" step="20">
+          <span class="hint">DE-Mix ~360 g · Ökostrom/PV ~40–60 g</span>
+        </label>
+        <label>Zug/ÖPNV-km (km/Jahr)
+          <input type="number" id="zugKmJahr" value="2500" min="0" max="50000" step="500">
+          <span class="hint">Für CO₂e-Bilanz (ca. 40 g CO₂e/Pkm)</span>
+        </label>
+      </div>
+
+      <div class="kpi-grid" style="margin-top:0.85rem;">
+        <div class="kpi highlight" id="kpiGesamtBudget">
+          <span class="kpi-label">Alle Mobilitätskosten</span>
+          <strong id="outGesamtMonat">–</strong>
+          <small id="outGesamtJahr">–</small>
+        </div>
+        <div class="kpi" id="kpiSollStatus">
+          <span class="kpi-label">Sollwert-Vergleich</span>
+          <strong id="outSollDiff">–</strong>
+          <small id="outSollSplit">–</small>
+        </div>
+        <div class="kpi" id="kpiCo2Status">
+          <span class="kpi-label">CO₂e-Bilanz / Budget</span>
+          <strong id="outCo2Gesamt">–</strong>
+          <small id="outCo2Detail">–</small>
+        </div>
+      </div>
+
+      <div class="rec-box">
+        <h3>Größte Spar- &amp; CO₂-Hebel für dein Setup</h3>
+        <ul id="outEmpfehlungen" class="rec-list"></ul>
+      </div>
+    </section>
+
     <footer>
-      <small>Datenquellen: Kia Deutschland Preisliste 2026, EV-Database, ADAC-Test Kia PV5 · Routing: OpenStreetMap / OSRM</small>
+      <small>Datenquellen: Kia Deutschland Preisliste 2026, EV-Database, ADAC-Test Kia PV5, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
