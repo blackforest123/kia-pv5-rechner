@@ -519,11 +519,14 @@ function calculate() {
 
   const pv5StromKwhJahr = (jahresKm / 100) * 19.0 * 1.08;
   const pv5Co2Betrieb = (pv5StromKwhJahr * stromCo2) / 1000;
-  const pv5Co2Herstellung = 10000 / haltedauer;
+  // Graue Energie (Fahrzeug + Akku-Herstellung): ~12,5 t CO2e bei 71,2 kWh, ~10,5 t bei 51,5 kWh
+  const pv5HerstellungGesamtKg = $("variante").value === "51" ? 10500 : 12500;
+  const pv5Co2Herstellung = pv5HerstellungGesamtKg / haltedauer;
   const pv5Co2Jahr = pv5Co2Betrieb + pv5Co2Herstellung;
+  // Alter Diesel: Bestandsfahrzeug (Herstellung bereits angefallen = 0 kg), Betrieb 3,15 kg CO2e/l Well-to-Wheel
   const dieselCo2Jahr = (jahresKm / 100) * dieselL * 3.15;
   const autoCo2Jahr = autoAktiv === "diesel" ? dieselCo2Jahr : pv5Co2Jahr;
-  const radCo2Jahr = (radKmJahr * personen * 15) / 1000;
+  const radCo2Jahr = (radKmJahr * personen * 15) / 1000; // inkl. anteiliger Herstellung & Verschleißteile
   const zugCo2Jahr = (zugKmJahr * 40) / 1000;
   const gesamtCo2Jahr = autoCo2Jahr + radCo2Jahr + zugCo2Jahr;
   const co2Diff = co2Budget - gesamtCo2Jahr;
@@ -533,15 +536,16 @@ function calculate() {
   co2Card.classList.toggle("status-ok", co2Diff >= 0);
   co2Card.classList.toggle("status-warn", co2Diff < 0);
   $("outCo2Gesamt").textContent = `${Math.round(gesamtCo2Jahr).toLocaleString("de-DE")} kg CO₂e/J.`;
+  const grauHinweis = autoAktiv === "pv5" ? `inkl. ${Math.round(pv5Co2Herstellung)} kg graue Energie` : "Bestand: 0 kg Herstellung";
   $("outCo2Detail").textContent =
-    `${co2Diff >= 0 ? `Im Budget (−${Math.round(co2Diff)} kg)` : `Über Budget (+${Math.round(Math.abs(co2Diff))} kg)`} · ${evName} spart ~${(co2SaveVsDiesel / 1000).toFixed(1)} t/J. vs. Diesel`;
+    `${co2Diff >= 0 ? `Im Budget (−${Math.round(co2Diff)} kg)` : `Über Budget (+${Math.round(Math.abs(co2Diff))} kg)`} · ${grauHinweis} · ${evName} spart ~${(co2SaveVsDiesel / 1000).toFixed(1)} t/J.`;
 
   const recs = [];
   if (autoAktiv === "pv5") {
-    const rabattSaveM = ((kaufpreis * 0.12 * (1 - restwertPct / 100)) / haltedauer) / 12;
+    const rabattSaveM = ((kaufpreis * 0.10 * (1 - restwertPct / 100)) / haltedauer) / 12;
     recs.push({
       saveM: rabattSaveM,
-      text: `<strong>Kaufpreis / Rabatt (−12 %):</strong> spart ca. <strong>${Math.round(rabattSaveM)} €/Monat</strong> (${Math.round(rabattSaveM * 12)} €/J.) über ${haltedauer} Jahre – größter Einzelhebel beim Neuwagen.`
+      text: `<strong>Kaufpreis / Rabatt (−10 % bzw. 5- vs. 7-Sitzer prüfen):</strong> spart ca. <strong>${Math.round(rabattSaveM)} €/Monat</strong> (${Math.round(rabattSaveM * 12)} €/J.) über ${haltedauer} Jahre – größter Einmal-Hebel.`
     });
     if (preisAc > 0.25) {
       const pvSaveM = (pv5StromKwhJahr * 0.80 * (preisAc - 0.15)) / 12;
@@ -551,16 +555,42 @@ function calculate() {
         text: `<strong>Günstiger AC-/PV-Strom (0,15 statt ${preisAc.toFixed(2)} €/kWh):</strong> spart ca. <strong>${Math.round(pvSaveM)} €/Monat</strong> und zusätzlich <strong>~${Math.round(pvCo2Save)} kg CO₂e/J.</strong>`
       });
     }
-    const kmShiftSaveM = ((2000 / 100) * 19.0 * pv5AlltagStromPreis * 1.08) / 12;
-    recs.push({
-      saveM: kmShiftSaveM,
-      text: `<strong>2.000 Auto-km/J. aufs Rad/Bahn verlagern:</strong> spart direkt ca. <strong>${Math.round(kmShiftSaveM)} €/Monat</strong> Stromkosten und schont Reifen/Wertverlust.`
-    });
-    if (pv5Vers > 550) {
-      const versSaveM = (pv5Vers - 520) / 12;
+    if (haltedauer >= 10) {
+      const werkstattSaveM = Math.round((pv5Wartung * 0.35 + Math.max(0, pv5Vers - 450) * 0.5) / 12);
+      if (werkstattSaveM >= 8) {
+        recs.push({
+          saveM: werkstattSaveM,
+          text: `<strong>Ab Jahr 8 (nach Werksgarantie) freie Werkstatt &amp; Teilkasko prüfen:</strong> spart im Schnitt ca. <strong>${werkstattSaveM} €/Monat</strong> ohne Risiko für die 7-Jahres-Garantie.`
+        });
+      }
+    } else {
+      const langSaveM = (wertverlustJahr - (kaufpreis * 0.92) / 15) / 12;
+      if (langSaveM > 15) {
+        recs.push({
+          saveM: langSaveM,
+          text: `<strong>Haltedauer auf 15–16 Jahre strecken:</strong> senkt den Wertverlust um ca. <strong>${Math.round(langSaveM)} €/Monat</strong> und halbiert die graue Energie pro Jahr.`
+        });
+      }
+    }
+    if (zugJahrBudget >= 400 && personen >= 2) {
+      const bahnSaveM = Math.round((zugJahrBudget - 250) / 12);
       recs.push({
-        saveM: versSaveM,
-        text: `<strong>Versicherung vergleichen / Selbstbeteiligung prüfen:</strong> Potenzial ca. <strong>${Math.round(versSaveM)} €/Monat</strong> (aktuell ${Math.round(pv5Vers)} €/J.).`
+        saveM: bahnSaveM,
+        text: `<strong>Bahn-Abo vs. niedrige E-Auto-Grenzkosten:</strong> Zu ${personen}t ist ${evName} meist günstiger als Bahntickets – nur gezielte Solo-Sparpreise nutzen spart ca. <strong>${bahnSaveM} €/Monat</strong>.`
+      });
+    }
+    if (speed >= 120) {
+      const consDiff = highwayConsumption(speed) - highwayConsumption(110);
+      recs.push({
+        saveM: 10,
+        text: `<strong>Autobahn-Tempo 110 statt ${speed} km/h:</strong> senkt den Verbrauch um <strong>~${consDiff.toFixed(1)} kWh/100 km</strong> (oft 1 Ladestopp weniger auf Langstrecke).`
+      });
+    }
+    if (stromCo2 > 100) {
+      const ecoCo2Save = (pv5StromKwhJahr * (stromCo2 - 50)) / 1000;
+      recs.push({
+        saveM: 6,
+        text: `<strong>CO₂-Hebel 100 % Ökostrom / PV:</strong> senkt deine ${evName}-Emissionen um weitere <strong>~${Math.round(ecoCo2Save)} kg CO₂e/J.</strong> (Gesamt-CO₂e dann ~${Math.round(gesamtCo2Jahr - ecoCo2Save)} kg/J.).`
       });
     }
   } else {
@@ -568,7 +598,7 @@ function calculate() {
     recs.push({
       saveM: Math.max(0, switchSaveM),
       text: switchSaveM > 0
-        ? `<strong>Umstieg auf ${evName} (über ${haltedauer} J.):</strong> spart ca. <strong>${Math.round(switchSaveM)} €/Monat</strong> und <strong>${(co2SaveVsDiesel / 1000).toFixed(1)} t CO₂e/Jahr</strong>.`
+        ? `<strong>Umstieg auf ${evName} (über ${haltedauer} J.):</strong> spart ca. <strong>${Math.round(switchSaveM)} €/Monat</strong> und <strong>${(co2SaveVsDiesel / 1000).toFixed(1)} t CO₂e/Jahr</strong> (inkl. grauer Energie!).`
         : `<strong>Alten Diesel weiterfahren:</strong> aktuell ${Math.round(Math.abs(switchSaveM))} €/M. günstiger, verursacht aber <strong>+${(co2SaveVsDiesel / 1000).toFixed(1)} t CO₂e/Jahr</strong> mehr als ${evName}.`
     });
     const kmSaveM = (2500 * dieselSpritProKm) / 12;
@@ -577,16 +607,9 @@ function calculate() {
       text: `<strong>2.500 Diesel-km/J. durch Rad/Zug ersetzen:</strong> spart <strong>${Math.round(kmSaveM)} €/Monat</strong> Sprit und <strong>~${Math.round((2500 / 100) * dieselL * 3.15)} kg CO₂e/Jahr</strong>.`
     });
   }
-  if (stromCo2 > 100 && autoAktiv === "pv5") {
-    const ecoCo2Save = (pv5StromKwhJahr * (stromCo2 - 50)) / 1000;
-    recs.push({
-      saveM: 5,
-      text: `<strong>CO₂-Hebel Ökostrom / PV-Laden:</strong> senkt deine ${evName}-Emissionen um <strong>~${Math.round(ecoCo2Save)} kg CO₂e/Jahr</strong> (von ${Math.round(gesamtCo2Jahr)} auf ~${Math.round(gesamtCo2Jahr - ecoCo2Save)} kg).`
-    });
-  }
 
   recs.sort((a, b) => b.saveM - a.saveM);
-  $("outEmpfehlungen").innerHTML = recs.slice(0, 4).map((r) => `<li>${r.text}</li>`).join("");
+  $("outEmpfehlungen").innerHTML = recs.slice(0, 5).map((r) => `<li>${r.text}</li>`).join("");
 
   // Sticky Live-Zusammenfassung oben
   const rtTag = isRoundTrip ? " (Hin+Rück)" : "";
