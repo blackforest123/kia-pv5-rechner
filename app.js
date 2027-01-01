@@ -742,10 +742,10 @@ async function renderRouteOnMap() {
   mapLayerGroup.clearLayers();
 
   const { latlngs, p1, p2, km } = lastRouteGeo;
-  const line = L.polyline(latlngs, { color: "#1a8917", weight: 4, opacity: 0.85 }).addTo(mapLayerGroup);
-  L.circleMarker([p1.lat, p1.lon], { radius: 7, color: "#242424", fillColor: "#ffffff", fillOpacity: 1, weight: 2.5 })
+  const line = L.polyline(latlngs, { color: "#0f4c3e", weight: 4, opacity: 0.9 }).addTo(mapLayerGroup);
+  L.circleMarker([p1.lat, p1.lon], { radius: 7, color: "#0f172a", fillColor: "#ffffff", fillOpacity: 1, weight: 2.5 })
     .bindPopup(`<strong>Start:</strong> ${p1.name}`).addTo(mapLayerGroup);
-  L.circleMarker([p2.lat, p2.lon], { radius: 7, color: "#1a8917", fillColor: "#1a8917", fillOpacity: 1, weight: 2 })
+  L.circleMarker([p2.lat, p2.lon], { radius: 7, color: "#0f4c3e", fillColor: "#0f4c3e", fillOpacity: 1, weight: 2 })
     .bindPopup(`<strong>Ziel:</strong> ${p2.name} (${km} km)`).addTo(mapLayerGroup);
   mapInstance.fitBounds(line.getBounds(), { padding: [24, 24] });
 
@@ -769,13 +769,13 @@ async function renderRouteOnMap() {
     stopResults.push({ lat: pt[0], lon: pt[1], chargers });
 
     const gmaps = `https://www.google.com/maps/search/Schnellladestation/@${pt[0].toFixed(4)},${pt[1].toFixed(4)},12z`;
-    L.circleMarker(pt, { radius: 9, color: "#1a8917", fillColor: "#1a8917", fillOpacity: 0.25, weight: 2 })
+    L.circleMarker(pt, { radius: 9, color: "#0284c7", fillColor: "#0284c7", fillOpacity: 0.2, weight: 2 })
       .bindPopup(`<strong>Empfohlener Ladestopp ${i + 1}</strong><br>ca. bei km ${Math.round(kmPos)}<br><a href="${gmaps}" target="_blank" rel="noopener">In Google Maps öffnen ↗</a>`)
       .addTo(mapLayerGroup);
 
     chargers.forEach((c) => {
       const cUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
-      L.circleMarker([c.lat, c.lon], { radius: 6, color: "#1a8917", fillColor: "#2ea44f", fillOpacity: 0.95, weight: 1.5 })
+      L.circleMarker([c.lat, c.lon], { radius: 6, color: "#0f4c3e", fillColor: "#10b981", fillOpacity: 0.95, weight: 1.5 })
         .bindPopup(`<strong>⚡ ${c.name}</strong>${c.operator && c.operator !== c.name ? `<br>${c.operator}` : ""}${c.power ? `<br>${c.power}` : ""}<br><a href="${cUrl}" target="_blank" rel="noopener">Navigation starten ↗</a>`)
         .addTo(mapLayerGroup);
     });
