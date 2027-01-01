@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobilitätskosten-Rechner &amp; Vergleich</title>
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <div class="sticky-bar" aria-live="polite">
@@ -184,6 +185,21 @@
       </div>
       <p class="hint" style="margin-top:0.85rem;" id="outAnnahmen"></p>
     </section>
+
+    <details class="card" id="mapDetails" open>
+      <summary class="card-summary">Karte &amp; Tipps für Ladepunkte</summary>
+      <div class="details-body">
+        <div class="route-row" style="margin-top:0;margin-bottom:0.65rem;">
+          <button type="button" id="loadMapBtn" class="btn-secondary">Route &amp; Schnelllader auf Karte laden</button>
+          <span id="mapStatus" class="hint" style="margin:0;">Tippe auf ein Schnellziel oder „Route berechnen“, um Ladepunkte entlang der Strecke zu sehen.</span>
+        </div>
+        <div id="routeMap" class="route-map" aria-label="Routenkarte mit Ladepunkten"></div>
+        <div class="rec-box" style="margin-top:0.85rem;">
+          <h3>Ladepunkt-Tipps für diese Strecke</h3>
+          <ul id="outLadeTipps" class="rec-list"></ul>
+        </div>
+      </div>
+    </details>
 
     <section class="card" id="budgetCard">
       <h2>Gesamt-Mobilitätsbudget, Empfehlungen &amp; CO₂e</h2>
@@ -470,6 +486,7 @@
       <small>Mobilitätskosten-Rechner · Fahrzeug-Basiswerte: EV-Database, ADAC, UBA CO₂e-Faktoren · Routing: OpenStreetMap / OSRM</small>
     </footer>
   </main>
-  <script src="app.js?v=15"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

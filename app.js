@@ -67,6 +67,10 @@ function loadAddresses() {
 
 let addresses = loadAddresses();
 let isRoundTrip = false;
+let mapInstance = null;
+let mapLayerGroup = null;
+let lastRouteGeo = null;
+let lastTripPlan = { stops: 0, distKm: 190, firstLegKm: 250, chargeLegKm: 195, avgStopMin: 30 };
 
 function saveAddresses() {
   try {
@@ -590,6 +594,11 @@ function calculate() {
   $("barStops").textContent = stops === 0 ? "0 Stopps" : `${stops} ${stops === 1 ? "Stopp" : "Stopps"}`;
   $("barCost").textContent = `${evName} ${reisekostenGesamt.toFixed(0)} €`;
   $("barBudget").textContent = `Budget ${Math.round(gesamtMobMonat)}/${Math.round(sollMonat)} €/M.`;
+
+  const chargeLegKm = (chargeWindowKwh / kwhPer100) * 100;
+  const avgStopMin = stops > 0 ? Math.round((chargeHours * 60) / stops) : 0;
+  lastTripPlan = { stops, distKm, firstLegKm: maxRangeKm, chargeLegKm, avgStopMin, evName };
+  updateChargingTips();
 }
 
 // Kostenloses Geocoding (Nominatim) + Routing (OSRM)
@@ -620,6 +629,164 @@ function classifyRoadShares(steps) {
   return { pA, pL, pS };
 }
 
+function initMap() {
+  if (mapInstance || typeof L === "undefined" || !$("routeMap")) return;
+  mapInstance = L.map("routeMap", { scrollWheelZoom: false }).setView([50.5, 9.0], 6);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap",
+    maxZoom: 18
+  }).addTo(mapInstance);
+  mapLayerGroup = L.layerGroup().addTo(mapInstance);
+}
+
+function haversineKm(a, b) {
+  const R = 6371;
+  const dLat = ((b[0] - a[0]) * Math.PI) / 180;
+  const dLon = ((b[1] - a[1]) * Math.PI) / 180;
+  const la1 = (a[0] * Math.PI) / 180;
+  const la2 = (b[0] * Math.PI) / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function pointAtFraction(latlngs, fraction) {
+  if (!latlngs.length) return null;
+  let total = 0;
+  const segs = [];
+  for (let i = 1; i < latlngs.length; i++) {
+    const d = haversineKm(latlngs[i - 1], latlngs[i]);
+    segs.push(d);
+    total += d;
+  }
+  const target = total * Math.min(0.95, Math.max(0.05, fraction));
+  let acc = 0;
+  for (let i = 0; i < segs.length; i++) {
+    if (acc + segs[i] >= target) {
+      const t = segs[i] > 0 ? (target - acc) / segs[i] : 0;
+      const p1 = latlngs[i];
+      const p2 = latlngs[i + 1];
+      return [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t];
+    }
+    acc += segs[i];
+  }
+  return latlngs[Math.floor(latlngs.length / 2)];
+}
+
+async function findFastChargersNear(lat, lon) {
+  const query = `[out:json][timeout:6];node["amenity"="charging_station"](around:12000,${lat.toFixed(4)},${lon.toFixed(4)});out 25;`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: `data=${encodeURIComponent(query)}`,
+      signal: ctrl.signal
+    });
+    const data = await res.json();
+    const nodes = (data.elements || []).map((el) => {
+      const t = el.tags || {};
+      const isFast = Boolean(
+        t["socket:type2_combo"] || t["socket:chademo"] ||
+        /enbw|ionity|fastned|tesla|aral|shell|allego|mer|ewe|pfalzwerke/i.test(`${t.operator || ""} ${t.brand || ""} ${t.name || ""}`)
+      );
+      return {
+        lat: el.lat,
+        lon: el.lon,
+        name: t.name || t.operator || t.brand || "Ladestation",
+        operator: t.operator || t.brand || "",
+        power: t["socket:type2_combo:output"] || t.capacity || "",
+        isFast
+      };
+    });
+    nodes.sort((a, b) => Number(b.isFast) - Number(a.isFast));
+    return nodes.slice(0, 3);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function updateChargingTips(foundStops = null) {
+  const ul = $("outLadeTipps");
+  if (!ul) return;
+  const { stops, distKm, firstLegKm, chargeLegKm, avgStopMin, evName } = lastTripPlan;
+  const items = [];
+
+  if (stops === 0) {
+    items.push(`<li><strong>Direktfahrt ohne Schnellladestopp:</strong> ${Math.round(distKm)} km sind mit einer vollen Ladung machbar (Reichweite ~${Math.round(firstLegKm)} km bei 100→10 %).</li>`);
+    items.push(`<li><strong>Tipp am Zielort:</strong> Falls du vor Ort nachladen möchtest, nutze günstige AC-Ladesäulen (11 kW, oft 0,35–0,45 €/kWh) statt teurer Autobahn-HPCs.</li>`);
+  } else {
+    const shownStops = Math.min(stops, 5);
+    for (let i = 0; i < shownStops; i++) {
+      const kmPos = Math.round(firstLegKm + i * chargeLegKm);
+      const stopMeta = foundStops && foundStops[i];
+      if (stopMeta) {
+        const gmaps = `https://www.google.com/maps/search/Schnellladestation/@${stopMeta.lat.toFixed(4)},${stopMeta.lon.toFixed(4)},12z`;
+        const names = stopMeta.chargers.length
+          ? ` · z. B. ${stopMeta.chargers.map((c) => c.name).slice(0, 2).join(", ")}`
+          : "";
+        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %)${names} · <a href="${gmaps}" target="_blank" rel="noopener">Schnelllader in Maps öffnen ↗</a></li>`);
+      } else {
+        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %) – Route oben berechnen für exakte Kartenmarker.</li>`);
+      }
+    }
+    items.push(`<li><strong>Lade-Tipp für ${evName}:</strong> Am schnellsten lädst du zwischen <strong>10 % und 80 % SoC</strong>. Achte auf HPC-Parks abseits von Raststätten (z. B. <strong>EnBW, Ionity, Fastned, Tesla Supercharger</strong> offen für Fremdmarken) – oft günstiger und zuverlässiger.</li>`);
+  }
+  ul.innerHTML = items.join("");
+}
+
+async function renderRouteOnMap() {
+  initMap();
+  if (!mapInstance || !lastRouteGeo) return;
+  mapLayerGroup.clearLayers();
+
+  const { latlngs, p1, p2, km } = lastRouteGeo;
+  const line = L.polyline(latlngs, { color: "#1a8917", weight: 4, opacity: 0.85 }).addTo(mapLayerGroup);
+  L.circleMarker([p1.lat, p1.lon], { radius: 7, color: "#242424", fillColor: "#ffffff", fillOpacity: 1, weight: 2.5 })
+    .bindPopup(`<strong>Start:</strong> ${p1.name}`).addTo(mapLayerGroup);
+  L.circleMarker([p2.lat, p2.lon], { radius: 7, color: "#1a8917", fillColor: "#1a8917", fillOpacity: 1, weight: 2 })
+    .bindPopup(`<strong>Ziel:</strong> ${p2.name} (${km} km)`).addTo(mapLayerGroup);
+  mapInstance.fitBounds(line.getBounds(), { padding: [24, 24] });
+
+  const { stops, firstLegKm, chargeLegKm } = lastTripPlan;
+  const oneWayStops = isRoundTrip ? Math.ceil(stops / 2) : stops;
+  if (oneWayStops === 0) {
+    $("mapStatus").textContent = `Route geladen (${km} km) – kein Schnellladestopp nötig.`;
+    updateChargingTips([]);
+    return;
+  }
+
+  $("mapStatus").textContent = `Suche Schnellladepunkte entlang der Route (${oneWayStops} Stopp-Korridor${oneWayStops > 1 ? "e" : ""})…`;
+  const stopResults = [];
+  const limit = Math.min(oneWayStops, 4);
+  for (let i = 0; i < limit; i++) {
+    const kmPos = firstLegKm + i * chargeLegKm;
+    const frac = Math.min(0.92, kmPos / Math.max(1, km));
+    const pt = pointAtFraction(latlngs, frac);
+    if (!pt) continue;
+    const chargers = await findFastChargersNear(pt[0], pt[1]);
+    stopResults.push({ lat: pt[0], lon: pt[1], chargers });
+
+    const gmaps = `https://www.google.com/maps/search/Schnellladestation/@${pt[0].toFixed(4)},${pt[1].toFixed(4)},12z`;
+    L.circleMarker(pt, { radius: 9, color: "#1a8917", fillColor: "#1a8917", fillOpacity: 0.25, weight: 2 })
+      .bindPopup(`<strong>Empfohlener Ladestopp ${i + 1}</strong><br>ca. bei km ${Math.round(kmPos)}<br><a href="${gmaps}" target="_blank" rel="noopener">In Google Maps öffnen ↗</a>`)
+      .addTo(mapLayerGroup);
+
+    chargers.forEach((c) => {
+      const cUrl = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
+      L.circleMarker([c.lat, c.lon], { radius: 6, color: "#1a8917", fillColor: "#2ea44f", fillOpacity: 0.95, weight: 1.5 })
+        .bindPopup(`<strong>⚡ ${c.name}</strong>${c.operator && c.operator !== c.name ? `<br>${c.operator}` : ""}${c.power ? `<br>${c.power}` : ""}<br><a href="${cUrl}" target="_blank" rel="noopener">Navigation starten ↗</a>`)
+        .addTo(mapLayerGroup);
+    });
+  }
+  const totalFound = stopResults.reduce((s, r) => s + r.chargers.length, 0);
+  $("mapStatus").textContent = totalFound > 0
+    ? `${totalFound} Ladepunkt-Tipps entlang der Route markiert (grüne Punkte).`
+    : `Ladestopp-Korridore auf der Karte markiert – tippe auf einen Kreis für Google Maps.`;
+  updateChargingTips(stopResults);
+}
+
 async function fetchRoute() {
   const start = $("start").value.trim();
   const ziel = $("ziel").value.trim();
@@ -631,7 +798,7 @@ async function fetchRoute() {
   status.textContent = "Suche Route & Streckenprofil über OpenStreetMap…";
   try {
     const [p1, p2] = await Promise.all([geocode(start), geocode(ziel)]);
-    const routeUrl = `https://router.project-osrm.org/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=false&steps=true`;
+    const routeUrl = `https://router.project-osrm.org/route/v1/driving/${p1.lon},${p1.lat};${p2.lon},${p2.lat}?overview=simplified&geometries=geojson&steps=true`;
     const res = await fetch(routeUrl);
     const data = await res.json();
     if (!data.routes?.length) throw new Error("Keine Straßenroute gefunden.");
@@ -646,6 +813,12 @@ async function fetchRoute() {
     $("pctStadt").value = pS;
     status.textContent = `Route: ${p1.name} → ${p2.name} (${km} km · ${pA}% AB, ${pL}% Land, ${pS}% Stadt).`;
     calculate();
+
+    const coords = (route.geometry?.coordinates || []).map(([lon, lat]) => [lat, lon]);
+    if (coords.length) {
+      lastRouteGeo = { latlngs: coords, p1: { lat: +p1.lat, lon: +p1.lon, name: p1.name }, p2: { lat: +p2.lat, lon: +p2.lon, name: p2.name }, km };
+      renderRouteOnMap();
+    }
   } catch (err) {
     status.textContent = `Hinweis: ${err.message} – Distanz & Anteile können direkt eingegeben werden.`;
   } finally {
@@ -818,6 +991,10 @@ $("haltedauer").addEventListener("input", () => {
   calculate();
 });
 $("routeBtn").addEventListener("click", fetchRoute);
+$("loadMapBtn").addEventListener("click", fetchRoute);
+$("mapDetails").addEventListener("toggle", () => {
+  if ($("mapDetails").open && mapInstance) setTimeout(() => mapInstance.invalidateSize(), 120);
+});
 $("roundTripBtn").addEventListener("click", () => {
   isRoundTrip = !isRoundTrip;
   const btn = $("roundTripBtn");
@@ -855,4 +1032,5 @@ renderAddresses();
 if (addresses[0]?.address && addresses[0].address !== "Frankfurt am Main") {
   $("start").value = addresses[0].address;
 }
+initMap();
 calculate();
