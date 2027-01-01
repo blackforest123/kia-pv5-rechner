@@ -45,7 +45,7 @@ const PROFILE_FIELDS = [
   "radKmJahr", "radSpeed", "zugSpeed",
   "autoAktiv", "einkommenMonat", "mobSchrankePct", "mobMaxEuro", "etfPlanMonat", "etfRendite", "zugJahrBudget", "co2Budget", "oekoStromPct", "zugKmJahr",
   "profRadTagKm", "profRadTage", "profSonstKm", "profUmlandMonat", "profUmlandKm",
-  "profUrlaubJahr", "profUrlaubKm", "profAutoSync"
+  "profUrlaubJahr", "profUrlaubKm", "profAutoSync", "chargerFilter"
 ];
 const PROFILE_STORAGE_KEY = "kia_pv5_profile_v1";
 const ADDR_STORAGE_KEY = "kia_pv5_addresses_v1";
@@ -672,31 +672,60 @@ function pointAtFraction(latlngs, fraction) {
   return latlngs[Math.floor(latlngs.length / 2)];
 }
 
+const CHARGER_FILTERS = {
+  all: { label: "Schnellladestation", mapsQuery: "Schnellladestation", radius: 12000, regex: null },
+  tesla: { label: "Tesla Supercharger", mapsQuery: "Tesla Supercharger", radius: 25000, regex: /tesla/i, overpass: "Tesla" },
+  enbw: { label: "EnBW", mapsQuery: "EnBW Schnellladestation", radius: 20000, regex: /enbw/i, overpass: "EnBW" },
+  ionity: { label: "Ionity", mapsQuery: "Ionity Ladestation", radius: 25000, regex: /ionity/i, overpass: "Ionity" },
+  fastned: { label: "Fastned", mapsQuery: "Fastned Ladestation", radius: 25000, regex: /fastned/i, overpass: "Fastned" },
+  aral_shell: { label: "Aral Pulse / Shell", mapsQuery: "Aral Pulse Shell Recharge", radius: 20000, regex: /aral|shell/i, overpass: "Aral|Shell" }
+};
+
+function getChargerFilter() {
+  const key = $("chargerFilter")?.value || "all";
+  return { key, ...(CHARGER_FILTERS[key] || CHARGER_FILTERS.all) };
+}
+
 async function findFastChargersNear(lat, lon) {
-  const query = `[out:json][timeout:6];node["amenity"="charging_station"](around:12000,${lat.toFixed(4)},${lon.toFixed(4)});out 25;`;
+  const flt = getChargerFilter();
+  const radius = flt.radius;
+  const baseQuery = flt.overpass
+    ? `[out:json][timeout:7];(node["amenity"="charging_station"]["operator"~"${flt.overpass}",i](around:${radius},${lat.toFixed(4)},${lon.toFixed(4)});node["amenity"="charging_station"]["brand"~"${flt.overpass}",i](around:${radius},${lat.toFixed(4)},${lon.toFixed(4)});node["amenity"="charging_station"]["name"~"${flt.overpass}",i](around:${radius},${lat.toFixed(4)},${lon.toFixed(4)}););out 20;`
+    : `[out:json][timeout:6];node["amenity"="charging_station"](around:${radius},${lat.toFixed(4)},${lon.toFixed(4)});out 25;`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 6000);
+  const timer = setTimeout(() => ctrl.abort(), 7000);
   try {
     const res = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
-      body: `data=${encodeURIComponent(query)}`,
+      body: `data=${encodeURIComponent(baseQuery)}`,
       signal: ctrl.signal
     });
     const data = await res.json();
-    const nodes = (data.elements || []).map((el) => {
+    let nodes = (data.elements || []).map((el) => {
       const t = el.tags || {};
+      const fullText = `${t.operator || ""} ${t.brand || ""} ${t.name || ""}`;
       const isFast = Boolean(
         t["socket:type2_combo"] || t["socket:chademo"] ||
-        /enbw|ionity|fastned|tesla|aral|shell|allego|mer|ewe|pfalzwerke/i.test(`${t.operator || ""} ${t.brand || ""} ${t.name || ""}`)
+        /enbw|ionity|fastned|tesla|aral|shell|allego|mer|ewe|pfalzwerke/i.test(fullText)
       );
       return {
         lat: el.lat,
         lon: el.lon,
-        name: t.name || t.operator || t.brand || "Ladestation",
+        name: t.name || t.operator || t.brand || flt.label,
         operator: t.operator || t.brand || "",
         power: t["socket:type2_combo:output"] || t.capacity || "",
-        isFast
+        isFast,
+        fullText
       };
+    });
+    if (flt.regex) nodes = nodes.filter((n) => flt.regex.test(n.fullText));
+    // Duplikate (gleiche Koordinaten) entfernen
+    const seen = new Set();
+    nodes = nodes.filter((n) => {
+      const k = `${n.lat.toFixed(3)},${n.lon.toFixed(3)}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
     });
     nodes.sort((a, b) => Number(b.isFast) - Number(a.isFast));
     return nodes.slice(0, 3);
@@ -711,6 +740,7 @@ function updateChargingTips(foundStops = null) {
   const ul = $("outLadeTipps");
   if (!ul) return;
   const { stops, distKm, firstLegKm, chargeLegKm, avgStopMin, evName } = lastTripPlan;
+  const flt = getChargerFilter();
   const items = [];
 
   if (stops === 0) {
@@ -722,16 +752,19 @@ function updateChargingTips(foundStops = null) {
       const kmPos = Math.round(firstLegKm + i * chargeLegKm);
       const stopMeta = foundStops && foundStops[i];
       if (stopMeta) {
-        const gmaps = `https://www.google.com/maps/search/Schnellladestation/@${stopMeta.lat.toFixed(4)},${stopMeta.lon.toFixed(4)},12z`;
+        const gmaps = `https://www.google.com/maps/search/${encodeURIComponent(flt.mapsQuery)}/@${stopMeta.lat.toFixed(4)},${stopMeta.lon.toFixed(4)},11z`;
         const names = stopMeta.chargers.length
           ? ` · z. B. ${stopMeta.chargers.map((c) => c.name).slice(0, 2).join(", ")}`
-          : "";
-        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %)${names} · <a href="${gmaps}" target="_blank" rel="noopener">Schnelllader in Maps öffnen ↗</a></li>`);
+          : ` · keine ${flt.label} im OSM-Radius`;
+        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %)${names} · <a href="${gmaps}" target="_blank" rel="noopener">${flt.label} in Maps ↗</a></li>`);
       } else {
-        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %) – Route oben berechnen für exakte Kartenmarker.</li>`);
+        items.push(`<li><strong>Ladestopp ${i + 1} (ca. bei km ${kmPos}):</strong> ~${avgStopMin} Min. (10→80 %) – Route laden für ${flt.label} auf der Karte.</li>`);
       }
     }
-    items.push(`<li><strong>Lade-Tipp für ${evName}:</strong> Am schnellsten lädst du zwischen <strong>10 % und 80 % SoC</strong>. Achte auf HPC-Parks abseits von Raststätten (z. B. <strong>EnBW, Ionity, Fastned, Tesla Supercharger</strong> offen für Fremdmarken) – oft günstiger und zuverlässiger.</li>`);
+    const netzHinweis = flt.key === "tesla"
+      ? `<strong>Tesla Supercharger-Tipp:</strong> Fast alle V3/V4-Supercharger in DE/FR/CH sind für Fremdmarken offen (via Tesla-App, mit Abo oft günstiger).`
+      : `<strong>Lade-Tipp für ${evName}:</strong> Am schnellsten lädst du zwischen <strong>10 % und 80 % SoC</strong>. HPC-Parks abseits von Raststätten (EnBW, Ionity, Fastned, Tesla Supercharger) sind oft günstiger und zuverlässiger.`;
+    items.push(`<li>${netzHinweis}</li>`);
   }
   ul.innerHTML = items.join("");
 }
@@ -742,6 +775,7 @@ async function renderRouteOnMap() {
   mapLayerGroup.clearLayers();
 
   const { latlngs, p1, p2, km } = lastRouteGeo;
+  const flt = getChargerFilter();
   const line = L.polyline(latlngs, { color: "#0f4c3e", weight: 4, opacity: 0.9 }).addTo(mapLayerGroup);
   L.circleMarker([p1.lat, p1.lon], { radius: 7, color: "#0f172a", fillColor: "#ffffff", fillOpacity: 1, weight: 2.5 })
     .bindPopup(`<strong>Start:</strong> ${p1.name}`).addTo(mapLayerGroup);
@@ -757,7 +791,7 @@ async function renderRouteOnMap() {
     return;
   }
 
-  $("mapStatus").textContent = `Suche Schnellladepunkte entlang der Route (${oneWayStops} Stopp-Korridor${oneWayStops > 1 ? "e" : ""})…`;
+  $("mapStatus").textContent = `Suche ${flt.label} entlang der Route (${oneWayStops} Stopp-Korridor${oneWayStops > 1 ? "e" : ""})…`;
   const stopResults = [];
   const limit = Math.min(oneWayStops, 4);
   for (let i = 0; i < limit; i++) {
@@ -768,9 +802,9 @@ async function renderRouteOnMap() {
     const chargers = await findFastChargersNear(pt[0], pt[1]);
     stopResults.push({ lat: pt[0], lon: pt[1], chargers });
 
-    const gmaps = `https://www.google.com/maps/search/Schnellladestation/@${pt[0].toFixed(4)},${pt[1].toFixed(4)},12z`;
+    const gmaps = `https://www.google.com/maps/search/${encodeURIComponent(flt.mapsQuery)}/@${pt[0].toFixed(4)},${pt[1].toFixed(4)},11z`;
     L.circleMarker(pt, { radius: 9, color: "#0284c7", fillColor: "#0284c7", fillOpacity: 0.2, weight: 2 })
-      .bindPopup(`<strong>Empfohlener Ladestopp ${i + 1}</strong><br>ca. bei km ${Math.round(kmPos)}<br><a href="${gmaps}" target="_blank" rel="noopener">In Google Maps öffnen ↗</a>`)
+      .bindPopup(`<strong>Empfohlener Ladestopp ${i + 1}</strong><br>ca. bei km ${Math.round(kmPos)}<br><a href="${gmaps}" target="_blank" rel="noopener">${flt.label} in Google Maps ↗</a>`)
       .addTo(mapLayerGroup);
 
     chargers.forEach((c) => {
@@ -782,8 +816,8 @@ async function renderRouteOnMap() {
   }
   const totalFound = stopResults.reduce((s, r) => s + r.chargers.length, 0);
   $("mapStatus").textContent = totalFound > 0
-    ? `${totalFound} Ladepunkt-Tipps entlang der Route markiert (grüne Punkte).`
-    : `Ladestopp-Korridore auf der Karte markiert – tippe auf einen Kreis für Google Maps.`;
+    ? `${totalFound} × ${flt.label} entlang der Route markiert (grüne Punkte).`
+    : `Keine ${flt.label} im OSM-Radius gefunden – tippe auf einen blauen Stopp-Kreis für Google Maps.`;
   updateChargingTips(stopResults);
 }
 
@@ -992,6 +1026,11 @@ $("haltedauer").addEventListener("input", () => {
 });
 $("routeBtn").addEventListener("click", fetchRoute);
 $("loadMapBtn").addEventListener("click", fetchRoute);
+$("chargerFilter").addEventListener("change", () => {
+  saveProfileLocal();
+  if (lastRouteGeo) renderRouteOnMap();
+  else updateChargingTips();
+});
 $("mapDetails").addEventListener("toggle", () => {
   if ($("mapDetails").open && mapInstance) setTimeout(() => mapInstance.invalidateSize(), 120);
 });
