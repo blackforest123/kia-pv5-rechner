@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#145c4b"/>
+      <stop offset="100%" stop-color="#0b382d"/>
+    </linearGradient>
+    <linearGradient id="bolt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Dezenter Straßenbogen -->
+  <path d="M84 378 Q256 346 428 378" fill="none" stroke="#10b981" stroke-opacity="0.35" stroke-width="14" stroke-linecap="round"/>
+  <!-- Moderner E-Van Silhouette -->
+  <path d="M108 308 L108 228 C108 198 130 176 160 176 L312 176 C336 176 356 188 370 208 L404 256 C412 268 416 280 416 296 L416 308 C416 320 406 330 394 330 L372 330 A44 44 0 0 0 288 330 L216 330 A44 44 0 0 0 132 330 L124 330 C115 330 108 320 108 308 Z" fill="#ffffff"/>
+  <!-- Fensterband -->
+  <path d="M148 202 L232 202 L232 252 L134 252 L134 216 C134 208 140 202 148 202 Z" fill="#0f4c3e"/>
+  <path d="M250 202 L310 202 C324 202 336 209 345 220 L368 252 L250 252 Z" fill="#0f4c3e"/>
+  <!-- Räder -->
+  <circle cx="174" cy="332" r="32" fill="#0f172a" stroke="#ffffff" stroke-width="10"/>
+  <circle cx="174" cy="332" r="10" fill="#10b981"/>
+  <circle cx="330" cy="332" r="32" fill="#0f172a" stroke="#ffffff" stroke-width="10"/>
+  <circle cx="330" cy="332" r="10" fill="#10b981"/>
+  <!-- Eco-Blitz oben rechts -->
+  <circle cx="392" cy="126" r="54" fill="#0f172a" fill-opacity="0.32"/>
+  <path d="M402 82 L364 134 L392 134 L382 170 L422 118 L394 118 Z" fill="url(#bolt)"/>
+</svg>
